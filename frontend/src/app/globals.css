@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+:root {
+  /* The UI is light-only: tell the browser so native controls/scrollbars stay
+     light even when the OS is in dark mode. */
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ------------------------------------------------------------------ *
+ * Small 3D touches
+ * ------------------------------------------------------------------ */
+
+/* Subtle hover/press lift for buttons. Applied only when the user has not
+   asked for reduced motion; the transform itself comes from .lift-3d so
+   Tailwind's existing `transition` utilities animate it. */
+@media (prefers-reduced-motion: no-preference) {
+  .lift-3d {
+    transform: perspective(800px) translateY(0) rotateX(0deg);
+  }
+
+  .lift-3d:hover {
+    transform: perspective(800px) translateY(-2px) rotateX(6deg);
+  }
+
+  .lift-3d:active {
+    transform: perspective(800px) translateY(0) rotateX(2deg) scale(0.985);
+    transition-duration: 70ms;
+  }
+
+  .lift-3d:disabled,
+  .lift-3d[aria-disabled='true'] {
+    transform: none;
+  }
+}
+
+/* Tiny CSS-3D "orbit" mark used by loading and empty states.
+   Set --orbit-size (px) to resize; everything else scales with it. */
+.orbit-mark {
+  --orbit-size: 48px;
+  position: relative;
+  display: inline-block;
+  width: var(--orbit-size);
+  height: var(--orbit-size);
+  perspective: calc(var(--orbit-size) * 6);
+  transform-style: preserve-3d;
+}
+
+.orbit-mark > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+
+.orbit-ring {
+  border: max(1.5px, calc(var(--orbit-size) * 0.05)) solid transparent;
+}
+
+.orbit-ring-a {
+  border-top-color: #6366f1;
+  border-right-color: rgba(99, 102, 241, 0.75);
+  animation: orbit-spin-a 2.8s linear infinite;
+}
+
+.orbit-ring-b {
+  border-bottom-color: #8b5cf6;
+  border-left-color: rgba(139, 92, 246, 0.75);
+  animation: orbit-spin-b 3.6s linear infinite;
+}
+
+.orbit-ring-c {
+  border-top-color: #22d3ee;
+  border-left-color: rgba(34, 211, 238, 0.75);
+  animation: orbit-spin-c 5s linear infinite;
+}
+
+.orbit-mark > .orbit-core {
+  inset: 35%;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.55);
+  animation: orbit-core 2.8s ease-in-out infinite;
+}
+
+@keyframes orbit-spin-a {
+  from {
+    transform: rotateX(68deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(68deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbit-spin-b {
+  from {
+    transform: rotateY(68deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateY(68deg) rotateZ(-360deg);
+  }
+}
+
+@keyframes orbit-spin-c {
+  from {
+    transform: rotateX(30deg) rotateY(40deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(30deg) rotateY(40deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbit-core {
+  0%,
+  100% {
+    transform: rotateX(18deg) rotateY(-26deg);
+  }
+  50% {
+    transform: rotateX(18deg) rotateY(26deg);
+  }
+}
+
+/* Frozen, still-3D arrangement for reduced-motion users. */
+@media (prefers-reduced-motion: reduce) {
+  .orbit-ring,
+  .orbit-mark > .orbit-core {
+    animation: none;
+  }
+
+  .orbit-ring-a {
+    transform: rotateX(68deg);
+  }
+
+  .orbit-ring-b {
+    transform: rotateY(68deg);
+  }
+
+  .orbit-ring-c {
+    transform: rotateX(30deg) rotateY(40deg);
+  }
+}
