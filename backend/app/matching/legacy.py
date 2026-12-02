@@ -19,8 +19,8 @@ import datetime as dt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import get_settings
-from .models import (
+from ..config import get_settings
+from ..models import (
     Priority,
     Proficiency,
     Project,
@@ -370,6 +370,8 @@ def rank_projects_for_candidate(
     for project in projects:
         if not is_project_open(project):
             continue
+        if project.owner_id == candidate.id:
+            continue  # never show someone their own project (mirrors candidate ranking)
         result = score_match(candidate, project, db)
         if result["must_have_coverage"] < 0.5:
             continue  # hard filter (section 7.2)

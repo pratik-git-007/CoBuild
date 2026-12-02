@@ -35,4 +35,12 @@ def get_db() -> Generator[Session, None, None]:
 def init_db() -> None:
     from . import models  # noqa: F401  (register mappings)
 
+    if engine.dialect.name == "postgresql":
+        # Needed before create_all can declare a vector(384) column.
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
     Base.metadata.create_all(bind=engine)
+    # Patch tables created before a column existed (see app/matching/migrations).
+    from .matching.migrations import run_migrations
+
+    run_migrations(engine)

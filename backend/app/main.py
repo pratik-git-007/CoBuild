@@ -56,6 +56,14 @@ def on_startup() -> None:
     from .seed import ensure_seed
 
     ensure_seed()
+    # Spread canonical alias lists onto the skill rows (idempotent).
+    from .matching.seed_aliases import ensure_skill_aliases
+
+    ensure_skill_aliases()
+    # Step 4: background worker owns score writes; the API only reads.
+    from .matching.recompute import start_worker
+
+    app.state.match_worker = start_worker()
     app.state.maintenance_task = asyncio.get_event_loop().create_task(
         maintenance_loop()
     )
@@ -63,6 +71,9 @@ def on_startup() -> None:
 
 @app.on_event("shutdown")
 async def on_shutdown() -> None:
+    from .matching.recompute import stop_worker
+
+    stop_worker()
     task = getattr(app.state, "maintenance_task", None)
     if task:
         task.cancel()

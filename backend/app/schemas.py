@@ -244,6 +244,18 @@ class ProjectOut(BaseModel):
 # --------------------------------------------------------------------------- #
 # Suggestions / scoring (FR-4)
 # --------------------------------------------------------------------------- #
+class SkillMatchOut(BaseModel):
+    """One project requirement and how the candidate covers it (step 6)."""
+
+    name: str
+    priority: str = "must"            # must | nice
+    status: str = "missing"           # matched | partial | related | missing
+    coverage: float = 0.0             # 0..1, proficiency-aware
+    have: str | None = None           # candidate level (or the related skill's)
+    need: str = "intermediate"        # required minimum
+    via: str | None = None            # related skill that supplied the credit
+
+
 class ScoreBreakdown(BaseModel):
     score: float
     components: dict
@@ -257,6 +269,15 @@ class SuggestedProjectOut(BaseModel):
     components: dict
     reasons: list[str] = []
     matched_skill_ids: list[int] = []
+    # Step 6: full, explainable breakdown. Empty for the legacy engine.
+    weights: dict = {}
+    matched: list[SkillMatchOut] = []
+    partial: list[SkillMatchOut] = []
+    related: list[SkillMatchOut] = []
+    missing: list[SkillMatchOut] = []
+    matched_skills: list[str] = []
+    missing_skills: list[str] = []
+    flags: list[str] = []
 
 
 class SuggestedCandidateOut(BaseModel):
@@ -264,6 +285,16 @@ class SuggestedCandidateOut(BaseModel):
     score: float
     components: dict
     reasons: list[str] = []
+    matched_skill_ids: list[int] = []
+    # Step 6: full, explainable breakdown. Empty for the legacy engine.
+    weights: dict = {}
+    matched: list[SkillMatchOut] = []
+    partial: list[SkillMatchOut] = []
+    related: list[SkillMatchOut] = []
+    missing: list[SkillMatchOut] = []
+    matched_skills: list[str] = []
+    missing_skills: list[str] = []
+    flags: list[str] = []
 
 
 # --------------------------------------------------------------------------- #
@@ -311,6 +342,59 @@ class InterestedCandidateOut(BaseModel):
     is_super: bool = False
     has_interest: bool = True   # False for suggested candidates (FR-5.5)
     decision: str | None = None
+    matched_skill_ids: list[int] = []
+    # Step 6: full, explainable breakdown. Empty for the legacy engine.
+    weights: dict = {}
+    matched: list[SkillMatchOut] = []
+    partial: list[SkillMatchOut] = []
+    related: list[SkillMatchOut] = []
+    missing: list[SkillMatchOut] = []
+    matched_skills: list[str] = []
+    missing_skills: list[str] = []
+    flags: list[str] = []
+
+
+# --------------------------------------------------------------------------- #
+# AI skill suggestions (step 5 storage, exposed in step 6)
+# --------------------------------------------------------------------------- #
+class SkillSuggestionOut(BaseModel):
+    id: int
+    entity_type: str = "user"        # user | project
+    entity_id: int = 0
+    skill_id: int
+    name: str = ""
+    category: str = ""
+    confidence: float = 0.0
+    source: str = ""                 # llm | keyword
+    model: str = ""
+    status: str = "suggested"        # suggested | accepted | rejected
+    created_at: dt.datetime | None = None
+
+
+class SkillSuggestionAccept(BaseModel):
+    """Optional tuning when accepting a suggestion.
+
+    ``proficiency`` is used for profile skills; ``priority`` /
+    ``min_proficiency`` are used for project requirements.
+    """
+
+    proficiency: str = Proficiency.INTERMEDIATE
+    priority: str = "nice"
+    min_proficiency: str = Proficiency.INTERMEDIATE
+
+    @field_validator("proficiency", "min_proficiency")
+    @classmethod
+    def _valid_prof(cls, v: str) -> str:
+        if v not in Proficiency.ALL:
+            raise ValueError("proficiency must be beginner, intermediate or advanced")
+        return v
+
+    @field_validator("priority")
+    @classmethod
+    def _valid_priority(cls, v: str) -> str:
+        if v not in ("must", "nice"):
+            raise ValueError("priority must be must or nice")
+        return v
 
 
 # --------------------------------------------------------------------------- #

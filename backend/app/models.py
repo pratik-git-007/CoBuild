@@ -14,13 +14,33 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .config import get_settings
 from .database import Base
+
+
+def _embedding_column_type():
+    """``vector(384)`` on Postgres+pgvector, raw float32 bytes on SQLite.
+
+    pgvector is optional: it is only imported when DATABASE_URL is Postgres, so
+    local SQLite installs do not need the package.
+    """
+    if get_settings().database_url.startswith("postgres"):
+        try:
+            from pgvector.sqlalchemy import Vector
+        except ImportError as exc:  # pragma: no cover - depends on deployment
+            raise ImportError(
+                "Postgres embedding storage needs pgvector: "
+                "pip install pgvector  (and CREATE EXTENSION vector)"
+            ) from exc
+        return Vector(384)
+    return LargeBinary
 
 
 def utcnow() -> dt.datetime:
@@ -145,6 +165,9 @@ class Skill(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     category: Mapped[str] = mapped_column(String(80), default="", index=True)
+    # Variants that normalize to this skill (e.g. React <- ["ReactJS", "React.js"]).
+    # Managed by app.matching.seed_aliases; editable at runtime via the admin API.
+    aliases: Mapped[list] = mapped_column(JSON, default=list)
     # Related skills give partial credit (FR-4.4), e.g. React <-> frontend development
     related_skill_ids: Mapped[list] = mapped_column(JSON, default=list)
     # FR-2.3 / FR-10.3: free-text skills are pending until normalised
@@ -311,6 +334,123 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
     sender: Mapped[User] = relationship()
+
+
+# --------------------------------------------------------------------------- #
+# Matching engine (steps 3-7)
+# --------------------------------------------------------------------------- #
+class MatchEmbedding(Base):
+    """One embedding per user or project, refreshed only when its text changes.
+
+    ``entity_type`` is ``"user"`` or ``"project"``. ``vector`` is float32 bytes
+    on SQLite and a pgvector ``vector(384)`` on Postgres, selected by
+    ``_embedding_column_type()``.
+    """
+
+    __tablename__ = "match_embeddings"
+    __table_args__ = (
+        UniqueConstraint("entity_type", "entity_id", name="uq_match_embedding"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(16), index=True)
+    entity_id: Mapped[int] = mapped_column(Integer, index=True)
+    model: Mapped[str] = mapped_column(String(120))
+    dim: Mapped[int] = mapped_column(Integer, default=384)
+    vector: Mapped[object] = mapped_column(_embedding_column_type())
+    text_hash: Mapped[str] = mapped_column(String(64), index=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+
+class MatchScoreRow(Base):
+    """The last computed score for a (candidate, project) pair.
+
+    Written by the background recompute worker, read by the suggestion feed and
+    the owner queue so a swipe never triggers scoring. ``breakdown_json`` is the
+    JSON-safe dict from ``MatchScore.as_dict()`` plus the deterministic reasons.
+    """
+
+    __tablename__ = "match_scores"
+    __table_args__ = (
+        UniqueConstraint("user_id", "project_id", name="uq_match_score_pair"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    breakdown_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    engine: Mapped[str] = mapped_column(String(16), default="ai")
+    version: Mapped[str] = mapped_column(String(16), default="2.0")
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, index=True
+    )
+
+
+class InferenceStatus:
+    SUGGESTED = "suggested"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    ALL = [SUGGESTED, ACCEPTED, REJECTED]
+
+
+class SkillInference(Base):
+    """A skill an extractor believes an entity has or needs, pending review.
+
+    AI output is never written straight into ``user_skills`` / ``project_skills``.
+    The person accepts or rejects each suggestion, so the stored profile stays
+    exactly what they confirmed and edits always override the model.
+    """
+
+    __tablename__ = "skill_inferences"
+    __table_args__ = (
+        UniqueConstraint(
+            "entity_type", "entity_id", "skill_id", name="uq_skill_inference"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(16), index=True)  # user | project
+    entity_id: Mapped[int] = mapped_column(Integer, index=True)
+    skill_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id", ondelete="CASCADE"), index=True
+    )
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    source: Mapped[str] = mapped_column(String(16), default="llm")  # llm | keyword
+    model: Mapped[str] = mapped_column(String(120), default="")
+    input_hash: Mapped[str] = mapped_column(String(64), default="", index=True)
+    status: Mapped[str] = mapped_column(
+        String(16), default=InferenceStatus.SUGGESTED, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+    skill: Mapped[Skill] = relationship()
+
+
+class LLMCache(Base):
+    """Response cache keyed by ``sha256(model + prompt version + input)``.
+
+    Keeps repeat extractions free and makes an unchanged profile a pure local
+    lookup. Cache entries never contain contact details because the text is
+    scrubbed before hashing and sending.
+    """
+
+    __tablename__ = "llm_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    model: Mapped[str] = mapped_column(String(120), default="")
+    response: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 # --------------------------------------------------------------------------- #

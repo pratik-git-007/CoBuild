@@ -1,0 +1,1490 @@
+{
+  "description": "30 hand-labelled (candidate, project) pairs for ranking checks. Labels are the human judgement: good = would be a strong teammate, medium = plausible with gaps, bad = wrong skills for the project. Skills use canonical names; `text` is short evidence used by the semantic signal.",
+  "version": 1,
+  "pairs": [
+    {
+      "id": "g01",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "React",
+            "proficiency": "advanced",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "REST APIs",
+            "proficiency": "intermediate",
+            "category": "backend"
+          }
+        ],
+        "availability_hours": 10,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "web"
+        ],
+        "text": "Built several React dashboards with TypeScript and REST APIs for campus clubs.",
+        "evidence": 9
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "REST APIs",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "backend"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "web",
+        "deadline_days": 35,
+        "text": "We need a React and TypeScript developer to build the event dashboard UI."
+      }
+    },
+    {
+      "id": "g02",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "FastAPI",
+            "proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "PostgreSQL",
+            "proficiency": "intermediate",
+            "category": "databases"
+          }
+        ],
+        "availability_hours": 12,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "web",
+          "backend"
+        ],
+        "text": "Shipped FastAPI services backed by PostgreSQL with authentication and tests.",
+        "evidence": 8
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "FastAPI",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "backend"
+          },
+          {
+            "name": "PostgreSQL",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 9,
+        "domain": "web",
+        "deadline_days": 40,
+        "text": "Backend for a campus marketplace: Python FastAPI API with PostgreSQL storage."
+      }
+    },
+    {
+      "id": "g03",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Pandas",
+            "proficiency": "advanced",
+            "category": "data"
+          },
+          {
+            "name": "Machine Learning",
+            "proficiency": "intermediate",
+            "category": "ai"
+          }
+        ],
+        "availability_hours": 8,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "ai"
+        ],
+        "text": "Trained machine learning models on campus survey data using Python and Pandas.",
+        "evidence": 7
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "Machine Learning",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "ai"
+          },
+          {
+            "name": "Pandas",
+            "priority": "nice",
+            "min_proficiency": "intermediate",
+            "category": "data"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "ai",
+        "deadline_days": 30,
+        "text": "Predict course demand with machine learning on historical enrolment data."
+      }
+    },
+    {
+      "id": "g04",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "UI/UX Design",
+            "proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Figma",
+            "proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Graphic Design",
+            "proficiency": "intermediate",
+            "category": "design"
+          }
+        ],
+        "availability_hours": 6,
+        "availability_timeline": "1 month",
+        "interests": [
+          "design"
+        ],
+        "text": "Designed mobile flows and Figma prototypes for three student apps.",
+        "evidence": 6
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "UI/UX Design",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "design"
+          },
+          {
+            "name": "Figma",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "design"
+          },
+          {
+            "name": "Graphic Design",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "design"
+          }
+        ],
+        "hours_per_week": 5,
+        "domain": "design",
+        "deadline_days": 20,
+        "text": "Redesign the student marketplace UI with Figma prototypes and user interviews."
+      }
+    },
+    {
+      "id": "g05",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Flutter",
+            "proficiency": "advanced",
+            "category": "mobile"
+          },
+          {
+            "name": "Dart",
+            "proficiency": "advanced",
+            "category": "mobile"
+          },
+          {
+            "name": "Mobile Development",
+            "proficiency": "advanced",
+            "category": "mobile"
+          }
+        ],
+        "availability_hours": 10,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "mobile"
+        ],
+        "text": "Built two Flutter apps with offline sync and wrote them in Dart.",
+        "evidence": 7
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Flutter",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "mobile"
+          },
+          {
+            "name": "Dart",
+            "priority": "nice",
+            "min_proficiency": "intermediate",
+            "category": "mobile"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "mobile",
+        "deadline_days": 45,
+        "text": "Campus radio mobile app in Flutter with live shows and replays."
+      }
+    },
+    {
+      "id": "g06",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Data Analysis",
+            "proficiency": "advanced",
+            "category": "data"
+          },
+          {
+            "name": "Data Visualization",
+            "proficiency": "intermediate",
+            "category": "data"
+          }
+        ],
+        "availability_hours": 7,
+        "availability_timeline": "1-2 weeks",
+        "interests": [
+          "data"
+        ],
+        "text": "Analysed library usage data in Python and built charts for the report.",
+        "evidence": 6
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Data Analysis",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "data"
+          },
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "Data Visualization",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "data"
+          }
+        ],
+        "hours_per_week": 6,
+        "domain": "data",
+        "deadline_days": 14,
+        "text": "Turn two years of library borrowing records into a data analysis report with charts."
+      }
+    },
+    {
+      "id": "g07",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Docker",
+            "proficiency": "advanced",
+            "category": "devops"
+          },
+          {
+            "name": "CI/CD",
+            "proficiency": "advanced",
+            "category": "devops"
+          },
+          {
+            "name": "AWS",
+            "proficiency": "intermediate",
+            "category": "devops"
+          }
+        ],
+        "availability_hours": 9,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "devops"
+        ],
+        "text": "Containerised services with Docker and set up CI/CD pipelines on AWS.",
+        "evidence": 7
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Docker",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "devops"
+          },
+          {
+            "name": "CI/CD",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "devops"
+          },
+          {
+            "name": "AWS",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "devops"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "devops",
+        "deadline_days": 40,
+        "text": "Automate deployment for the club platform with Docker and a CI/CD pipeline."
+      }
+    },
+    {
+      "id": "g08",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Django",
+            "proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "SQL",
+            "proficiency": "advanced",
+            "category": "databases"
+          }
+        ],
+        "availability_hours": 11,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "web",
+          "backend"
+        ],
+        "text": "Maintained a Django backend with SQL reporting and role-based access.",
+        "evidence": 8
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Django",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "backend"
+          },
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "SQL",
+            "priority": "nice",
+            "min_proficiency": "intermediate",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 10,
+        "domain": "web",
+        "deadline_days": 50,
+        "text": "Django backend for the study group finder with SQL reporting."
+      }
+    },
+    {
+      "id": "g09",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Natural Language Processing",
+            "proficiency": "intermediate",
+            "category": "ai"
+          },
+          {
+            "name": "PyTorch",
+            "proficiency": "intermediate",
+            "category": "ai"
+          }
+        ],
+        "availability_hours": 12,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "ai",
+          "nlp"
+        ],
+        "text": "Fine-tuned text classifiers in PyTorch and evaluated them on student feedback.",
+        "evidence": 7
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Natural Language Processing",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "ai"
+          },
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "PyTorch",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "ai"
+          }
+        ],
+        "hours_per_week": 10,
+        "domain": "ai",
+        "deadline_days": 45,
+        "text": "Classify anonymous course feedback using natural language processing."
+      }
+    },
+    {
+      "id": "g10",
+      "label": "good",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Product Management",
+            "proficiency": "advanced",
+            "category": "management"
+          },
+          {
+            "name": "Agile",
+            "proficiency": "advanced",
+            "category": "management"
+          },
+          {
+            "name": "Figma",
+            "proficiency": "intermediate",
+            "category": "design"
+          }
+        ],
+        "availability_hours": 6,
+        "availability_timeline": "1 month",
+        "interests": [
+          "design",
+          "management"
+        ],
+        "text": "Ran sprint planning as product owner and shipped a Figma prototype.",
+        "evidence": 6
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Product Management",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "management"
+          },
+          {
+            "name": "Agile",
+            "priority": "must",
+            "min_proficiency": "beginner",
+            "category": "management"
+          },
+          {
+            "name": "Figma",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "design"
+          }
+        ],
+        "hours_per_week": 5,
+        "domain": "design",
+        "deadline_days": 25,
+        "text": "Own the roadmap and sprint planning for the portfolio review night platform."
+      }
+    },
+    {
+      "id": "m01",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "React",
+            "proficiency": "advanced",
+            "category": "frontend"
+          },
+          {
+            "name": "JavaScript",
+            "proficiency": "advanced",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 8,
+        "availability_timeline": "1 month",
+        "interests": [
+          "web"
+        ],
+        "text": "Built React interfaces with plain JavaScript.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "React and TypeScript front end for the events board."
+      }
+    },
+    {
+      "id": "m02",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Machine Learning",
+            "proficiency": "beginner",
+            "category": "ai"
+          }
+        ],
+        "availability_hours": 6,
+        "availability_timeline": "1 month",
+        "interests": [
+          "ai"
+        ],
+        "text": "Wrote Python scripts and a small machine learning tutorial project.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "Machine Learning",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "ai"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "ai",
+        "deadline_days": 30,
+        "text": "Production machine learning model for course recommendations."
+      }
+    },
+    {
+      "id": "m03",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "React",
+            "proficiency": "beginner",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "proficiency": "intermediate",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 9,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "design"
+        ],
+        "text": "Learning React through a small TypeScript side project.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "React and TypeScript design tool front end."
+      }
+    },
+    {
+      "id": "m04",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Vue.js",
+            "proficiency": "advanced",
+            "category": "frontend"
+          },
+          {
+            "name": "HTML/CSS",
+            "proficiency": "advanced",
+            "category": "frontend"
+          }
+        ],
+        "availability_hours": 7,
+        "availability_timeline": "1 month",
+        "interests": [
+          "web"
+        ],
+        "text": "Built Vue.js pages with hand-written HTML and CSS layouts.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "HTML/CSS",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          }
+        ],
+        "hours_per_week": 7,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "React front end with a custom CSS design system."
+      }
+    },
+    {
+      "id": "m05",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Data Analysis",
+            "proficiency": "advanced",
+            "category": "data"
+          }
+        ],
+        "availability_hours": 3,
+        "availability_timeline": "1 month",
+        "interests": [
+          "data"
+        ],
+        "text": "Analysed datasets in Python for a course project.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "Data Analysis",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "data"
+          }
+        ],
+        "hours_per_week": 10,
+        "domain": "data",
+        "deadline_days": 30,
+        "text": "Weekly data analysis of campus energy usage."
+      }
+    },
+    {
+      "id": "m06",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Node.js",
+            "proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "MongoDB",
+            "proficiency": "intermediate",
+            "category": "databases"
+          }
+        ],
+        "availability_hours": 8,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "web"
+        ],
+        "text": "Built Node.js services with MongoDB for a small payments demo.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Node.js",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "backend"
+          },
+          {
+            "name": "MongoDB",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "fintech",
+        "deadline_days": 35,
+        "text": "Node.js ledger service for a campus fintech prototype."
+      }
+    },
+    {
+      "id": "m07",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Django",
+            "proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 7,
+        "availability_timeline": "1 month",
+        "interests": [
+          "web"
+        ],
+        "text": "Built Django apps with Python and PostgreSQL.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Django",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "backend"
+          },
+          {
+            "name": "React",
+            "priority": "nice",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "AWS",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "devops"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "Django API with a React front end deployed to AWS."
+      }
+    },
+    {
+      "id": "m08",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "React",
+            "proficiency": "advanced",
+            "category": "frontend"
+          },
+          {
+            "name": "JavaScript",
+            "proficiency": "advanced",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 8,
+        "availability_timeline": "asap",
+        "interests": [
+          "web"
+        ],
+        "text": "React and JavaScript work on short campus sprints.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "JavaScript",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          }
+        ],
+        "hours_per_week": 12,
+        "domain": "web",
+        "deadline_days": 60,
+        "text": "React front end for the alumni portal, two months of work."
+      }
+    },
+    {
+      "id": "m09",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Figma",
+            "proficiency": "intermediate",
+            "category": "design"
+          },
+          {
+            "name": "HTML/CSS",
+            "proficiency": "intermediate",
+            "category": "frontend"
+          }
+        ],
+        "availability_hours": 6,
+        "availability_timeline": "1 month",
+        "interests": [
+          "design"
+        ],
+        "text": "Made Figma mockups and coded the HTML and CSS for a club site.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "UI/UX Design",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "design"
+          },
+          {
+            "name": "Figma",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "design"
+          }
+        ],
+        "hours_per_week": 6,
+        "domain": "design",
+        "deadline_days": 25,
+        "text": "UI/UX pass on the club events board with Figma prototypes."
+      }
+    },
+    {
+      "id": "m10",
+      "label": "medium",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Android",
+            "proficiency": "advanced",
+            "category": "mobile"
+          },
+          {
+            "name": "Java",
+            "proficiency": "advanced",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 8,
+        "availability_timeline": "1-3 months",
+        "interests": [
+          "mobile"
+        ],
+        "text": "Built Android screens in Java for a course app.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Mobile Development",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "mobile"
+          },
+          {
+            "name": "React Native",
+            "priority": "nice",
+            "min_proficiency": "beginner",
+            "category": "mobile"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "mobile",
+        "deadline_days": 40,
+        "text": "Mobile app for the campus radio station with live streams."
+      }
+    },
+    {
+      "id": "b01",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "UI/UX Design",
+            "proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Figma",
+            "proficiency": "advanced",
+            "category": "design"
+          }
+        ],
+        "availability_hours": 2,
+        "availability_timeline": "asap",
+        "interests": [
+          "design"
+        ],
+        "text": "Designed posters and Figma mockups for clubs.",
+        "evidence": 5
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Machine Learning",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "ai"
+          },
+          {
+            "name": "Python",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          },
+          {
+            "name": "Pandas",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "data"
+          }
+        ],
+        "hours_per_week": 12,
+        "domain": "ai",
+        "deadline_days": 30,
+        "text": "Machine learning pipeline in Python with Pandas feature engineering."
+      }
+    },
+    {
+      "id": "b02",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "beginner",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 2,
+        "availability_timeline": "asap",
+        "interests": [
+          "web"
+        ],
+        "text": "Learning Python basics in an intro course.",
+        "evidence": 2
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Rust",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "Algorithms",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "PostgreSQL",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 15,
+        "domain": "web",
+        "deadline_days": 20,
+        "text": "High performance Rust service with advanced algorithms and PostgreSQL."
+      }
+    },
+    {
+      "id": "b03",
+      "label": "bad",
+      "candidate": {
+        "skills": [],
+        "availability_hours": 4,
+        "availability_timeline": "1 month",
+        "interests": [],
+        "text": "",
+        "evidence": 3
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "TypeScript",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "programming"
+          }
+        ],
+        "hours_per_week": 8,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "React and TypeScript front end for the dashboard."
+      }
+    },
+    {
+      "id": "b04",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Django",
+            "proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "Python",
+            "proficiency": "advanced",
+            "category": "programming"
+          },
+          {
+            "name": "SQL",
+            "proficiency": "advanced",
+            "category": "databases"
+          }
+        ],
+        "availability_hours": 3,
+        "availability_timeline": "asap",
+        "interests": [
+          "backend"
+        ],
+        "text": "Backend engineer, comfortable with Django and SQL.",
+        "evidence": 6
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "UI/UX Design",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Figma",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Graphic Design",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "design"
+          }
+        ],
+        "hours_per_week": 10,
+        "domain": "design",
+        "deadline_days": 20,
+        "text": "Visual identity and Figma design system for the design society."
+      }
+    },
+    {
+      "id": "b05",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Flutter",
+            "proficiency": "advanced",
+            "category": "mobile"
+          },
+          {
+            "name": "Dart",
+            "proficiency": "advanced",
+            "category": "mobile"
+          }
+        ],
+        "availability_hours": 2,
+        "availability_timeline": "asap",
+        "interests": [
+          "mobile"
+        ],
+        "text": "Flutter mobile apps with Dart.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Data Analysis",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "data"
+          },
+          {
+            "name": "Pandas",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "data"
+          },
+          {
+            "name": "SQL",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 12,
+        "domain": "data",
+        "deadline_days": 25,
+        "text": "Data analysis of timetables with Pandas and advanced SQL."
+      }
+    },
+    {
+      "id": "b06",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "HTML/CSS",
+            "proficiency": "intermediate",
+            "category": "frontend"
+          }
+        ],
+        "availability_hours": 1,
+        "availability_timeline": "asap",
+        "interests": [
+          "design"
+        ],
+        "text": "Basic HTML and CSS pages.",
+        "evidence": 2
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "Node.js",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "backend"
+          },
+          {
+            "name": "PostgreSQL",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 15,
+        "domain": "web",
+        "deadline_days": 20,
+        "text": "Full stack React, Node.js and PostgreSQL platform."
+      }
+    },
+    {
+      "id": "b07",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Marketing",
+            "proficiency": "advanced",
+            "category": "business"
+          },
+          {
+            "name": "Growth",
+            "proficiency": "intermediate",
+            "category": "business"
+          }
+        ],
+        "availability_hours": 5,
+        "availability_timeline": "1 month",
+        "interests": [
+          "business"
+        ],
+        "text": "Ran social media campaigns and growth experiments.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Solidity",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "web3"
+          },
+          {
+            "name": "Blockchain",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "web3"
+          }
+        ],
+        "hours_per_week": 10,
+        "domain": "web3",
+        "deadline_days": 35,
+        "text": "Smart contracts and blockchain integration for a campus wallet."
+      }
+    },
+    {
+      "id": "b08",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Python",
+            "proficiency": "beginner",
+            "category": "programming"
+          }
+        ],
+        "availability_hours": 3,
+        "availability_timeline": "1 month",
+        "interests": [
+          "ai"
+        ],
+        "text": "Python beginner, worked through a machine learning course.",
+        "evidence": 3
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Machine Learning",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "ai"
+          },
+          {
+            "name": "Deep Learning",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "ai"
+          },
+          {
+            "name": "PyTorch",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "ai"
+          }
+        ],
+        "hours_per_week": 12,
+        "domain": "ai",
+        "deadline_days": 30,
+        "text": "Deep learning research project in PyTorch for computer vision."
+      }
+    },
+    {
+      "id": "b09",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Vue.js",
+            "proficiency": "intermediate",
+            "category": "frontend"
+          }
+        ],
+        "availability_hours": 4,
+        "availability_timeline": "1 month",
+        "interests": [
+          "web"
+        ],
+        "text": "Vue.js person, picking up frontend work.",
+        "evidence": 3
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "React",
+            "priority": "must",
+            "min_proficiency": "intermediate",
+            "category": "frontend"
+          },
+          {
+            "name": "Django",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "backend"
+          },
+          {
+            "name": "PostgreSQL",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "databases"
+          }
+        ],
+        "hours_per_week": 12,
+        "domain": "web",
+        "deadline_days": 30,
+        "text": "Django and PostgreSQL backend with a React front end."
+      }
+    },
+    {
+      "id": "b10",
+      "label": "bad",
+      "candidate": {
+        "skills": [
+          {
+            "name": "Graphic Design",
+            "proficiency": "advanced",
+            "category": "design"
+          },
+          {
+            "name": "Marketing",
+            "proficiency": "advanced",
+            "category": "business"
+          }
+        ],
+        "availability_hours": 4,
+        "availability_timeline": "1 month",
+        "interests": [
+          "design"
+        ],
+        "text": "Poster design and club marketing.",
+        "evidence": 4
+      },
+      "project": {
+        "skills": [
+          {
+            "name": "Kubernetes",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "devops"
+          },
+          {
+            "name": "AWS",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "devops"
+          },
+          {
+            "name": "CI/CD",
+            "priority": "must",
+            "min_proficiency": "advanced",
+            "category": "devops"
+          }
+        ],
+        "hours_per_week": 15,
+        "domain": "devops",
+        "deadline_days": 30,
+        "text": "Kubernetes cluster on AWS with a CI/CD pipeline."
+      }
+    }
+  ]
+}

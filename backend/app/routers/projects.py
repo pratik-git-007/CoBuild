@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user, get_verified_user
-from ..matching import rank_candidates_for_project, score_match
+from ..matching import engine_name, rank_candidates_for_project, score_match
 from ..models import (
     Decision,
     Match,
@@ -30,12 +30,21 @@ from ..schemas import (
     ProjectIn,
     ProjectOut,
     ProjectUpdate,
+    SkillSuggestionAccept,
+    SkillSuggestionOut,
     SuggestedCandidateOut,
 )
-from ..serializers import has_decision, project_out, user_out
+from ..serializers import has_decision, project_out, skill_inference_out, user_out
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 settings = get_settings()
+
+
+def _breakdown_kwargs(item: dict) -> dict:
+    """Step 6: weights/matched/missing/related for an owner-side candidate."""
+    from ..matching.reasons import public_breakdown
+
+    return public_breakdown(item.get("breakdown"))
 
 
 def _load_project(db: Session, project_id: int) -> Project:
@@ -48,6 +57,28 @@ def _load_project(db: Session, project_id: int) -> Project:
 def _require_owner(project: Project, user: User) -> None:
     if project.owner_id != user.id and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your project")
+
+
+def _refresh_project_scores(db: Session, project_id: int) -> None:
+    """Drop stale owner-side scores and queue a background refresh."""
+    if engine_name() != "ai":
+        return
+    from ..matching.recompute import enqueue_extract_project, enqueue_project
+    from ..matching.store import delete_project_scores
+
+    delete_project_scores(db, project_id)
+    db.commit()
+    enqueue_project(project_id)
+    enqueue_extract_project(project_id)
+
+
+def _candidate_rows(db: Session, project: Project, candidates: list[User]) -> list[dict]:
+    """Score the interested queue with the active engine."""
+    if engine_name() == "ai":
+        from ..matching.feed import candidate_items
+
+        return candidate_items(db, project, [candidate.id for candidate in candidates])
+    return rank_candidates_for_project(project, candidates, db)
 
 
 def _apply_skills(project: Project, skills: list, db: Session) -> None:
@@ -108,6 +139,7 @@ def create_project(
     _apply_skills(project, payload.skills, db)
     db.commit()
     db.refresh(project)
+    _refresh_project_scores(db, project.id)
     return project_out(project, db, user)
 
 
@@ -175,6 +207,7 @@ def update_project(
 
     db.commit()
     db.refresh(project)
+    _refresh_project_scores(db, project.id)
     return project_out(project, db, user)
 
 
@@ -218,7 +251,7 @@ def interested_queue(
         candidates = db.execute(
             select(User).where(User.id.in_(swiped_ids))
         ).scalars().all()
-        ranked = rank_candidates_for_project(project, candidates, db)
+        ranked = _candidate_rows(db, project, candidates)
         for row in ranked:
             swipe = db.execute(
                 select(Swipe).where(
@@ -236,21 +269,27 @@ def interested_queue(
                     is_super=bool(swipe and swipe.is_super),
                     has_interest=True,
                     decision=has_decision(db, project_id, row["user"].id),
+                    **_breakdown_kwargs(row),
                 )
             )
 
     # FR-5.5: suggested candidates who have not shown interest yet
     if include_suggested:
         seen = set(swiped_ids)
-        all_users = db.execute(
-            select(User).where(
-                User.id != project.owner_id,
-                User.is_verified.is_(True),
-                User.status == "active",
-            ).limit(500)
-        ).scalars().all()
-        ranked = rank_candidates_for_project(project, all_users, db)
-        for row in ranked:
+        if engine_name() == "ai":
+            from ..matching.feed import candidate_suggestions
+
+            ranked_suggested = candidate_suggestions(db, project, limit=20)
+        else:
+            all_users = db.execute(
+                select(User).where(
+                    User.id != project.owner_id,
+                    User.is_verified.is_(True),
+                    User.status == "active",
+                ).limit(500)
+            ).scalars().all()
+            ranked_suggested = rank_candidates_for_project(project, all_users, db)
+        for row in ranked_suggested:
             if row["user"].id in seen:
                 continue
             results.append(
@@ -261,6 +300,7 @@ def interested_queue(
                     reasons=row["reasons"],
                     has_interest=False,
                     decision=has_decision(db, project_id, row["user"].id),
+                    **_breakdown_kwargs(row),
                 )
             )
 
@@ -283,6 +323,19 @@ def project_suggestions(
 ):
     project = _load_project(db, project_id)
     _require_owner(project, user)
+    if engine_name() == "ai":
+        from ..matching.feed import candidate_suggestions
+
+        return [
+            SuggestedCandidateOut(
+                user=user_out(row["user"], user), score=row["score"],
+                components=row["components"], reasons=row["reasons"],
+                matched_skill_ids=row.get("matched_skill_ids", []),
+                **_breakdown_kwargs(row),
+            )
+            for row in candidate_suggestions(db, project, limit=limit)
+        ]
+
     candidates = db.execute(
         select(User)
         .where(User.is_verified.is_(True), User.status == "active")
@@ -293,9 +346,95 @@ def project_suggestions(
         SuggestedCandidateOut(
             user=user_out(row["user"], user), score=row["score"],
             components=row["components"], reasons=row["reasons"],
+            **_breakdown_kwargs(row),
         )
         for row in ranked[:limit]
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Step 6: AI skill suggestions for this project (owner only)
+# --------------------------------------------------------------------------- #
+def _project_inference(db: Session, project_id: int, inference_id: int):
+    from ..matching.extract import get_inference
+    from ..models import InferenceStatus
+
+    row = get_inference(db, inference_id)
+    if row is None or row.entity_type != "project" or row.entity_id != project_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Suggestion not found")
+    if row.status == InferenceStatus.REJECTED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Suggestion was rejected")
+    return row
+
+
+@router.get("/{project_id}/skill-suggestions", response_model=list[SkillSuggestionOut])
+def project_skill_suggestions(
+    project_id: int,
+    user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    """Pending skills the extractor found in the project's own text (step 6)."""
+    from ..matching.extract import inferences_for
+    from ..models import InferenceStatus
+
+    project = _load_project(db, project_id)
+    _require_owner(project, user)
+    return [
+        skill_inference_out(row)
+        for row in inferences_for(
+            db, "project", project_id, [InferenceStatus.SUGGESTED]
+        )
+    ]
+
+
+@router.post(
+    "/{project_id}/skill-suggestions/{inference_id}/accept",
+    response_model=SkillSuggestionOut,
+)
+def accept_project_skill_suggestion(
+    project_id: int,
+    inference_id: int,
+    payload: SkillSuggestionAccept | None = None,
+    user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    from ..matching.extract import accept_inference
+
+    project = _load_project(db, project_id)
+    _require_owner(project, user)
+    row = _project_inference(db, project_id, inference_id)
+    options = payload or SkillSuggestionAccept()
+    accept_inference(
+        db,
+        row,
+        priority=options.priority,
+        min_proficiency=options.min_proficiency,
+    )
+    db.commit()
+    db.refresh(row)
+    _refresh_project_scores(db, project_id)
+    return skill_inference_out(row)
+
+
+@router.post(
+    "/{project_id}/skill-suggestions/{inference_id}/reject",
+    response_model=SkillSuggestionOut,
+)
+def reject_project_skill_suggestion(
+    project_id: int,
+    inference_id: int,
+    user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    from ..matching.extract import reject_inference
+
+    project = _load_project(db, project_id)
+    _require_owner(project, user)
+    row = _project_inference(db, project_id, inference_id)
+    reject_inference(db, row)
+    db.commit()
+    db.refresh(row)
+    return skill_inference_out(row)
 
 
 # --------------------------------------------------------------------------- #
@@ -380,6 +519,7 @@ def decide(
     db.commit()
     if match:
         db.refresh(match)
+    _refresh_project_scores(db, project_id)
     return {
         "status": "ok",
         "decision": payload.decision,

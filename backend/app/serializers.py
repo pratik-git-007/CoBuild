@@ -245,3 +245,20 @@ def has_decision(db: Session, project_id: int, candidate_id: int) -> str | None:
         .limit(1)
     ).scalars().first()
     return row.decision if row else None
+
+
+def skill_inference_out(row) -> dict:
+    """Public projection of a staged AI skill suggestion (step 6)."""
+    return {
+        "id": row.id,
+        "entity_type": row.entity_type,
+        "entity_id": row.entity_id,
+        "skill_id": row.skill_id,
+        "name": row.skill.name if row.skill else "",
+        "category": row.skill.category if row.skill else "",
+        "confidence": round(row.confidence or 0.0, 3),
+        "source": row.source or "",
+        "model": row.model or "",
+        "status": row.status,
+        "created_at": row.created_at,
+    }

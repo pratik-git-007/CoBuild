@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_verified_user
-from ..matching import score_match
+from ..matching import engine_name, score_match
 from ..models import Match, Project, ProjectStatus, Swipe, User
 from ..ratelimit import limit_swipe
 from ..schemas import SwipeIn, SwipeOut
@@ -82,6 +82,7 @@ def swipe(
         existing.created_at = dt.datetime.now(dt.timezone.utc)
         db.commit()
         db.refresh(existing)
+        _after_swipe(project.id, payload.direction)
         return _out(existing, db)
 
     swipe_row = Swipe(
@@ -105,7 +106,16 @@ def swipe(
             raise
         return _out(existing, db)
     db.refresh(swipe_row)
+    _after_swipe(project.id, payload.direction)
     return _out(swipe_row, db)
+
+
+def _after_swipe(project_id: int, direction: str) -> None:
+    """Queue an owner-side refresh; scoring never happens in the request."""
+    if direction == "right" and engine_name() == "ai":
+        from ..matching.recompute import enqueue_project
+
+        enqueue_project(project_id)
 
 
 def _out(row: Swipe, db: Session) -> SwipeOut:
@@ -186,11 +196,22 @@ def recent_swipes(
             "direction": r.direction,
             "is_super": r.is_super,
             "created_at": r.created_at,
-            "score": score_match(user, db.get(Project, r.project_id), db)["score"]
-            if db.get(Project, r.project_id) else None,
+            "score": _recent_score(db, user, r.project_id),
         }
         for r in rows
     ]
+
+
+def _recent_score(db: Session, user: User, project_id: int) -> float | None:
+    project = db.get(Project, project_id)
+    if project is None:
+        return None
+    if engine_name() == "ai":
+        from ..matching.feed import pair_item
+
+        item = pair_item(db, user.id, project_id)
+        return item["score"] if item else None
+    return score_match(user, project, db)["score"]
 
 
 @router.get("/super-remaining")
