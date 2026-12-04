@@ -13,9 +13,11 @@ from __future__ import annotations
 import logging
 import math
 import struct
+import threading
 from collections.abc import Iterable, Sequence
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import MatchEmbedding
@@ -23,6 +25,11 @@ from .embedder import Embedder, get_embedder
 from .features import text_hash
 
 logger = logging.getLogger(__name__)
+
+# The background recompute and a live feed request can try to insert the same
+# embedding row at once. SQLite has no portable upsert through the ORM here, so
+# serialise embedding writes inside this process.
+_WRITE_LOCK = threading.Lock()
 
 try:  # NumPy ships with sentence-transformers, but keep a pure fallback.
     import numpy as np
@@ -93,44 +100,81 @@ def upsert_embedding(
     embedder: Embedder | None = None,
     force: bool = False,
 ) -> bool:
-    """Embed ``text`` unless the stored vector is already up to date.
+    with _WRITE_LOCK:
+        return _upsert_embedding(db, entity_type, entity_id, text, embedder, force)
 
-    Returns ``True`` when a row was written.
-    """
-    embedder = embedder or get_embedder()
-    digest = text_hash(text)
-    row = get_row(db, entity_type, entity_id)
-    if (
+
+def _is_current(row: MatchEmbedding | None, digest: str, embedder: Embedder) -> bool:
+    return (
         row is not None
-        and not force
         and row.model == embedder.name
         and row.dim == embedder.dim
         and row.text_hash == digest
         and row.vector is not None
-    ):
-        return False
+    )
 
-    vector = embedder.embed([text])[0]
-    if row is None:
-        row = MatchEmbedding(
-            entity_type=entity_type,
-            entity_id=entity_id,
-            model=embedder.name,
-            dim=embedder.dim,
-            text_hash=digest,
-            vector=_stored_value(db, vector),
-        )
-        db.add(row)
-    else:
-        row.model = embedder.name
-        row.dim = embedder.dim
-        row.text_hash = digest
-        row.vector = _stored_value(db, vector)
-    db.flush()
-    return True
+
+def _upsert_embedding(
+    db: Session,
+    entity_type: str,
+    entity_id: int,
+    text: str,
+    embedder: Embedder | None = None,
+    force: bool = False,
+) -> bool:
+    """Embed ``text`` unless the stored vector is already up to date.
+
+    Returns ``True`` when a row was written. A concurrent request or the
+    recompute worker may insert the same row between the read and the write;
+    that collides on the unique constraint, so retry once against a fresh
+    snapshot instead of failing the caller.
+    """
+    embedder = embedder or get_embedder()
+    digest = text_hash(text)
+    vector: list[float] | None = None
+    for attempt in range(2):
+        row = get_row(db, entity_type, entity_id)
+        if _is_current(row, digest, embedder) and not force:
+            return False
+        if vector is None:
+            vector = embedder.embed([text])[0]
+        try:
+            if row is None:
+                db.add(
+                    MatchEmbedding(
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        model=embedder.name,
+                        dim=embedder.dim,
+                        text_hash=digest,
+                        vector=_stored_value(db, vector),
+                    )
+                )
+            else:
+                row.model = embedder.name
+                row.dim = embedder.dim
+                row.text_hash = digest
+                row.vector = _stored_value(db, vector)
+            db.flush()
+            return True
+        except IntegrityError:
+            db.rollback()
+            if attempt == 1:
+                raise
+    return False
 
 
 def sync_embeddings(
+    db: Session,
+    items: Iterable[tuple[str, int, str]],
+    embedder: Embedder | None = None,
+    force: bool = False,
+) -> int:
+    with _WRITE_LOCK:
+        return _sync_embeddings(db, items, embedder, force)
+
+
+def _sync_embeddings(
     db: Session,
     items: Iterable[tuple[str, int, str]],
     embedder: Embedder | None = None,
@@ -146,13 +190,7 @@ def sync_embeddings(
     for entity_type, entity_id, text in items:
         digest = text_hash(text)
         row = get_row(db, entity_type, entity_id)
-        if (
-            row is not None
-            and not force
-            and row.model == embedder.name
-            and row.dim == embedder.dim
-            and row.text_hash == digest
-        ):
+        if _is_current(row, digest, embedder) and not force:
             continue
         pending.append((entity_type, entity_id, text, digest))
 
@@ -160,9 +198,28 @@ def sync_embeddings(
         return 0
 
     vectors = embedder.embed([text for _, _, text, _ in pending])
+    for attempt in range(2):
+        try:
+            return _apply_embedding_rows(db, pending, vectors, embedder, force)
+        except IntegrityError:
+            db.rollback()
+            if attempt == 1:
+                raise
+    return 0
+
+
+def _apply_embedding_rows(
+    db: Session,
+    pending: list[tuple[str, int, str, str]],
+    vectors: Sequence[Sequence[float]],
+    embedder: Embedder,
+    force: bool,
+) -> int:
     updated = 0
     for (entity_type, entity_id, _text, digest), vector in zip(pending, vectors):
         row = get_row(db, entity_type, entity_id)
+        if _is_current(row, digest, embedder) and not force:
+            continue
         if row is None:
             row = MatchEmbedding(entity_type=entity_type, entity_id=entity_id)
             db.add(row)

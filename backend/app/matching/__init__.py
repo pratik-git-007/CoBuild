@@ -38,10 +38,13 @@ from .scoring import (  # noqa: F401
     MatchScore,
     ProjectProfile,
     RequiredSkill,
+    RoleProfile,
+    RoleScore,
     SkillMatch,
     match_skills,
     score_pair,
 )
+from .type_config import score_typed_pair, type_config  # noqa: F401
 
 __all__ = [
     "DOMAIN_ALIASES",
@@ -55,6 +58,8 @@ __all__ = [
     "MatchScore",
     "ProjectProfile",
     "RequiredSkill",
+    "RoleProfile",
+    "RoleScore",
     "SkillMatch",
     "availability_component",
     "engine_name",
@@ -69,6 +74,8 @@ __all__ = [
     "rank_projects_for_candidate",
     "reputation_component",
     "score_pair",
+    "score_typed_pair",
     "score_match",
     "skill_component",
+    "type_config",
 ]

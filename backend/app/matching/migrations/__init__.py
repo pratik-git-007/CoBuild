@@ -18,6 +18,7 @@ from . import (
     m002_embeddings,
     m003_match_scores,
     m004_skill_inferences,
+    m005_post_types,
 )
 
 MIGRATIONS: list[tuple[str, Callable]] = [
@@ -25,6 +26,7 @@ MIGRATIONS: list[tuple[str, Callable]] = [
     ("002_embeddings", m002_embeddings.upgrade),
     ("003_match_scores", m003_match_scores.upgrade),
     ("004_skill_inferences", m004_skill_inferences.upgrade),
+    ("005_post_types", m005_post_types.upgrade),
 ]
 
 

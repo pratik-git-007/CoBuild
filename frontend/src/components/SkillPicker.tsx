@@ -20,10 +20,12 @@ export function SkillPicker({
   value,
   onChange,
   mode = 'project',
+  label,
 }: {
   value: PickedSkill[];
   onChange: (next: PickedSkill[]) => void;
   mode?: 'project' | 'profile';
+  label?: string;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Skill[]>([]);
@@ -83,7 +85,7 @@ export function SkillPicker({
   return (
     <div ref={boxRef} className="relative">
       <label className="mb-1 block text-sm font-medium text-zinc-700">
-        {mode === 'project' ? 'Required skills' : 'Your skills'}
+        {label ?? (mode === 'project' ? 'Required skills' : 'Your skills')}
       </label>
 
       <div className="relative">

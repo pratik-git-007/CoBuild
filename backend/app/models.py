@@ -85,6 +85,45 @@ class ProjectStatus:
     COMPLETED = "completed"
 
 
+class PostType:
+    """A project row can be a general project, a hackathon entry or a startup."""
+
+    PROJECT = "project"
+    HACKATHON = "hackathon"
+    STARTUP = "startup"
+    ALL = [PROJECT, HACKATHON, STARTUP]
+
+
+class HackathonMode:
+    ONLINE = "online"
+    OFFLINE = "offline"
+    HYBRID = "hybrid"
+    ALL = [ONLINE, OFFLINE, HYBRID]
+
+
+class StartupStage:
+    IDEA = "idea"
+    MVP = "mvp"
+    EARLY_TRACTION = "early_traction"
+    REVENUE = "revenue"
+    ALL = [IDEA, MVP, EARLY_TRACTION, REVENUE]
+
+
+class StartupCommitment:
+    PART_TIME = "part_time"
+    FULL_TIME = "full_time"
+    FLEXIBLE = "flexible"
+    ALL = [PART_TIME, FULL_TIME, FLEXIBLE]
+
+
+class Compensation:
+    EQUITY = "equity"
+    PAID = "paid"
+    UNPAID = "unpaid"
+    NEGOTIABLE = "negotiable"
+    ALL = [EQUITY, PAID, UNPAID, NEGOTIABLE]
+
+
 class SwipeDirection:
     RIGHT = "right"
     LEFT = "left"
@@ -129,6 +168,15 @@ class User(Base):
     availability_hours: Mapped[int] = mapped_column(Integer, default=0)     # FR-2.5
     availability_timeline: Mapped[str] = mapped_column(String(60), default="flexible")
     interests: Mapped[list] = mapped_column(JSON, default=list)             # FR-2.6
+
+    # Post-type preferences: which kinds of posts to show in Discover.
+    # An empty list means "all types" (the default, so existing users are
+    # unaffected). Values come from ``PostType.ALL``.
+    open_to: Mapped[list] = mapped_column(JSON, default=list)
+    # Startup availability preference (``StartupCommitment`` values, "" = unset).
+    startup_commitment: Mapped[str] = mapped_column(String(20), default="")
+    # Small bonus in hackathon matching when the candidate has done one before.
+    hackathon_experience: Mapped[bool] = mapped_column(Boolean, default=False)
 
     reputation: Mapped[float] = mapped_column(Float, default=0.6)           # neutral default
     response_rate: Mapped[float] = mapped_column(Float, default=0.0)        # FR-9.3
@@ -210,6 +258,10 @@ class Project(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # project | hackathon | startup (existing rows default to "project").
+    post_type: Mapped[str] = mapped_column(
+        String(20), default=PostType.PROJECT, index=True
+    )
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text, default="")
     pitch: Mapped[str] = mapped_column(String(240), default="")      # one-line pitch for swipe card
@@ -225,11 +277,31 @@ class Project(Base):
     # FR-6.5: share WhatsApp / Discord link instead of in-app chat
     external_link: Mapped[str] = mapped_column(String(500), default="")
 
+    # --- hackathon fields -------------------------------------------------- #
+    event_name: Mapped[str] = mapped_column(String(200), default="")
+    event_url: Mapped[str] = mapped_column(String(500), default="")
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    registration_deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
+    location: Mapped[str] = mapped_column(String(200), default="")
+    track_or_theme: Mapped[str] = mapped_column(String(200), default="")
+    max_team_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # --- startup fields ---------------------------------------------------- #
+    industry: Mapped[str] = mapped_column(String(80), default="")
+    commitment: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    compensation: Mapped[str] = mapped_column(String(20), default="")
+    compensation_notes: Mapped[str] = mapped_column(Text, default="")
+    looking_for_role: Mapped[str] = mapped_column(String(120), default="")
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
     owner: Mapped[User] = relationship()
     skills: Mapped[list["ProjectSkill"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    roles: Mapped[list["ProjectRole"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
 
@@ -245,6 +317,57 @@ class ProjectSkill(Base):
     min_proficiency: Mapped[str] = mapped_column(String(20), default=Proficiency.INTERMEDIATE)
 
     project: Mapped[Project] = relationship(back_populates="skills")
+    skill: Mapped[Skill] = relationship()
+
+
+class ProjectRole(Base):
+    """A role a post is hiring for (e.g. "Frontend developer").
+
+    Role skills live in ``project_role_skills`` so the existing flat
+    ``project_skills`` table stays untouched and old clients/matching keep
+    working. The flat list is kept as the union of all role skills.
+    """
+
+    __tablename__ = "project_roles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(120), default="")
+    # part_time | full_time | flexible (startup roles); "" when unset.
+    commitment: Mapped[str] = mapped_column(String(20), default="")
+    slots: Mapped[int] = mapped_column(Integer, default=1)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    project: Mapped[Project] = relationship(back_populates="roles")
+    skills: Mapped[list["ProjectRoleSkill"]] = relationship(
+        back_populates="role", cascade="all, delete-orphan"
+    )
+
+
+class ProjectRoleSkill(Base):
+    """A must/nice skill requirement attached to one role."""
+
+    __tablename__ = "project_role_skills"
+    __table_args__ = (
+        UniqueConstraint("role_id", "skill_id", name="uq_project_role_skill"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("project_roles.id", ondelete="CASCADE"), index=True
+    )
+    skill_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id", ondelete="CASCADE"), index=True
+    )
+    priority: Mapped[str] = mapped_column(String(10), default=Priority.MUST)
+    min_proficiency: Mapped[str] = mapped_column(
+        String(20), default=Proficiency.INTERMEDIATE
+    )
+
+    role: Mapped[ProjectRole] = relationship(back_populates="skills")
     skill: Mapped[Skill] = relationship()
 
 

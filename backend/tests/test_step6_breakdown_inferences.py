@@ -111,6 +111,9 @@ def test_public_breakdown_defaults_are_safe():
         "flags": [],
         "matched_skills": [],
         "missing_skills": [],
+        "post_type": "project",
+        "best_role": None,
+        "role_scores": [],
     }
 
 

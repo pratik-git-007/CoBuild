@@ -3,9 +3,18 @@ from __future__ import annotations
 
 import datetime as dt
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from .models import Proficiency
+from .models import (
+    Compensation,
+    HackathonMode,
+    PostType,
+    Proficiency,
+    ProjectMode,
+    ProjectStage,
+    StartupCommitment,
+    StartupStage,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -89,8 +98,36 @@ class ProfileUpdate(BaseModel):
     availability_hours: int | None = Field(default=None, ge=0, le=168)
     availability_timeline: str | None = None
     interests: list[str] | None = None
+    open_to: list[str] | None = None
+    startup_commitment: str | None = None
+    hackathon_experience: bool | None = None
     visibility: dict | None = None
     notification_prefs: dict | None = None
+
+    @field_validator("open_to")
+    @classmethod
+    def _valid_open_to(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        cleaned = list(dict.fromkeys(v))
+        invalid = [item for item in cleaned if item not in PostType.ALL]
+        if invalid:
+            raise ValueError(
+                "open_to values must be project, hackathon or startup"
+            )
+        return cleaned
+
+    @field_validator("startup_commitment")
+    @classmethod
+    def _valid_startup_commitment(cls, v: str | None) -> str | None:
+        if v in (None, ""):
+            return v
+        if v not in StartupCommitment.ALL:
+            raise ValueError(
+                "startup_commitment must be part_time, full_time or flexible"
+            )
+        return v
+
 
 
 class PublicUserOut(BaseModel):
@@ -117,6 +154,9 @@ class UserOut(PublicUserOut):
     is_verified: bool = False
     is_admin: bool = False
     status: str = "active"
+    open_to: list[str] = []
+    startup_commitment: str = ""
+    hackathon_experience: bool = False
     visibility: dict = {}
     notification_prefs: dict = {}
 
@@ -173,11 +213,44 @@ class ProjectSkillOut(BaseModel):
     min_proficiency: str
 
 
+class ProjectRoleIn(BaseModel):
+    """One role a post is hiring for, with its own must/nice skills."""
+
+    title: str = Field(min_length=1, max_length=120)
+    commitment: str | None = None
+    slots: int = Field(default=1, ge=1, le=100)
+    skills: list[ProjectSkillIn] = []
+
+    @field_validator("commitment")
+    @classmethod
+    def _valid_commitment(cls, v: str | None) -> str | None:
+        if v in (None, ""):
+            return v
+        if v not in StartupCommitment.ALL:
+            raise ValueError("commitment must be part_time, full_time or flexible")
+        return v
+
+    @model_validator(mode="after")
+    def _role_has_skills(self):
+        if not self.skills:
+            raise ValueError("each role needs at least one skill")
+        return self
+
+
+class ProjectRoleOut(BaseModel):
+    id: int
+    title: str = ""
+    commitment: str | None = None
+    slots: int = 1
+    skills: list[ProjectSkillOut] = []
+
+
 class ProjectIn(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     description: str = ""
     pitch: str = ""
     domain: str = ""
+    post_type: str = PostType.PROJECT
     stage: str = "idea"
     deadline: dt.date | None = None
     team_size: int = Field(default=1, ge=1, le=100)
@@ -185,24 +258,74 @@ class ProjectIn(BaseModel):
     mode: str = "either"
     external_link: str = ""
     skills: list[ProjectSkillIn] = []
+    roles: list[ProjectRoleIn] = []
 
-    @field_validator("stage")
-    @classmethod
-    def _valid_stage(cls, v: str) -> str:
-        from .models import ProjectStage
+    # --- hackathon fields -------------------------------------------------- #
+    event_name: str = ""
+    event_url: str = ""
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    registration_deadline: dt.date | None = None
+    location: str = ""
+    track_or_theme: str = ""
+    max_team_size: int | None = Field(default=None, ge=1, le=1000)
 
-        if v not in ProjectStage.ALL:
-            raise ValueError("stage must be idea, prototype or in_progress")
-        return v
+    # --- startup fields ---------------------------------------------------- #
+    industry: str = ""
+    commitment: str | None = None
+    compensation: str = ""
+    compensation_notes: str = ""
+    looking_for_role: str = ""
 
-    @field_validator("mode")
-    @classmethod
-    def _valid_mode(cls, v: str) -> str:
-        from .models import ProjectMode
+    @model_validator(mode="after")
+    def _validate_type_fields(self):
+        if self.post_type not in PostType.ALL:
+            raise ValueError("post_type must be project, hackathon or startup")
 
-        if v not in ProjectMode.ALL:
-            raise ValueError("mode must be remote, on_campus or either")
-        return v
+        if self.post_type == PostType.HACKATHON:
+            if self.mode not in HackathonMode.ALL:
+                raise ValueError("hackathon mode must be online, offline or hybrid")
+            if self.stage not in ProjectStage.ALL:
+                raise ValueError("hackathon stage must be idea, prototype or in_progress")
+            if not self.event_name.strip():
+                raise ValueError("event_name is required for hackathons")
+            if self.start_date is None or self.end_date is None:
+                raise ValueError("start_date and end_date are required for hackathons")
+            if self.end_date <= self.start_date:
+                raise ValueError("end_date must be after start_date")
+            if (
+                self.registration_deadline is not None
+                and self.registration_deadline >= self.start_date
+            ):
+                raise ValueError("registration_deadline must be before start_date")
+            if self.max_team_size is not None and self.team_size > self.max_team_size:
+                raise ValueError("team_size cannot exceed max_team_size")
+
+        elif self.post_type == PostType.STARTUP:
+            if self.stage not in StartupStage.ALL:
+                raise ValueError(
+                    "startup stage must be idea, mvp, early_traction or revenue"
+                )
+            if self.mode not in ProjectMode.ALL:
+                raise ValueError("startup mode must be remote, on_campus or either")
+            # Compensation may be left blank so early founders can post while
+            # they decide; the API flags such posts instead of rejecting them.
+            if self.compensation and self.compensation not in Compensation.ALL:
+                raise ValueError(
+                    "compensation must be equity, paid, unpaid or negotiable"
+                )
+            if self.commitment not in (None, "") and self.commitment not in StartupCommitment.ALL:
+                raise ValueError(
+                    "commitment must be part_time, full_time or flexible"
+                )
+
+        else:
+            if self.stage not in ProjectStage.ALL:
+                raise ValueError("stage must be idea, prototype or in_progress")
+            if self.mode not in ProjectMode.ALL:
+                raise ValueError("mode must be remote, on_campus or either")
+
+        return self
 
 
 class ProjectUpdate(BaseModel):
@@ -210,6 +333,7 @@ class ProjectUpdate(BaseModel):
     description: str | None = None
     pitch: str | None = None
     domain: str | None = None
+    post_type: str | None = None
     stage: str | None = None
     deadline: dt.date | None = None
     team_size: int | None = Field(default=None, ge=1, le=100)
@@ -218,6 +342,40 @@ class ProjectUpdate(BaseModel):
     status: str | None = None
     external_link: str | None = None
     skills: list[ProjectSkillIn] | None = None
+    roles: list[ProjectRoleIn] | None = None
+
+    event_name: str | None = None
+    event_url: str | None = None
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    registration_deadline: dt.date | None = None
+    location: str | None = None
+    track_or_theme: str | None = None
+    max_team_size: int | None = Field(default=None, ge=1, le=1000)
+
+    industry: str | None = None
+    commitment: str | None = None
+    compensation: str | None = None
+    compensation_notes: str | None = None
+    looking_for_role: str | None = None
+
+    @model_validator(mode="after")
+    def _validate_known_values(self):
+        if self.post_type is not None and self.post_type not in PostType.ALL:
+            raise ValueError("post_type must be project, hackathon or startup")
+        if self.stage is not None and self.stage not in (
+            ProjectStage.ALL + StartupStage.ALL
+        ):
+            raise ValueError("invalid stage")
+        if self.mode is not None and self.mode not in (
+            ProjectMode.ALL + HackathonMode.ALL
+        ):
+            raise ValueError("invalid mode")
+        if self.commitment not in (None, "") and self.commitment not in StartupCommitment.ALL:
+            raise ValueError("commitment must be part_time, full_time or flexible")
+        if self.compensation not in (None, "") and self.compensation not in Compensation.ALL:
+            raise ValueError("invalid compensation")
+        return self
 
 
 class ProjectOut(BaseModel):
@@ -228,6 +386,7 @@ class ProjectOut(BaseModel):
     description: str = ""
     pitch: str = ""
     domain: str = ""
+    post_type: str = "project"
     stage: str = "idea"
     deadline: dt.date | None = None
     team_size: int = 1
@@ -235,8 +394,26 @@ class ProjectOut(BaseModel):
     mode: str = "either"
     status: str = "open"
     external_link: str = ""
+
+    event_name: str = ""
+    event_url: str = ""
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    registration_deadline: dt.date | None = None
+    location: str = ""
+    track_or_theme: str = ""
+    max_team_size: int | None = None
+
+    industry: str = ""
+    commitment: str | None = None
+    compensation: str = ""
+    compensation_notes: str = ""
+    looking_for_role: str = ""
+
     created_at: dt.datetime | None = None
     skills: list[ProjectSkillOut] = []
+    roles: list[ProjectRoleOut] = []
+    safety_flags: list[str] = []
     team_size_filled: int = 0
     interested_count: int = 0
 
@@ -278,6 +455,10 @@ class SuggestedProjectOut(BaseModel):
     matched_skills: list[str] = []
     missing_skills: list[str] = []
     flags: list[str] = []
+    # Step 5: type-aware role scoring.
+    post_type: str = "project"
+    best_role: dict | None = None
+    role_scores: list[dict] = []
 
 
 class SuggestedCandidateOut(BaseModel):
@@ -295,6 +476,10 @@ class SuggestedCandidateOut(BaseModel):
     matched_skills: list[str] = []
     missing_skills: list[str] = []
     flags: list[str] = []
+    # Step 5: type-aware role scoring.
+    post_type: str = "project"
+    best_role: dict | None = None
+    role_scores: list[dict] = []
 
 
 # --------------------------------------------------------------------------- #

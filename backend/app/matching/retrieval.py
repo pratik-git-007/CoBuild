@@ -22,6 +22,8 @@ from ..models import (
     Match,
     MatchStatus,
     Project,
+    ProjectRole,
+    ProjectRoleSkill,
     ProjectSkill,
     Swipe,
     User,
@@ -38,7 +40,8 @@ from .adapter import (
 from .config import DEFAULT_WEIGHTS, ScoringWeights, result_limit, retrieval_pool
 from .embedder import get_embedder
 from .hard_rules import is_project_suggestable
-from .scoring import MatchScore, score_pair
+from .scoring import MatchScore
+from .type_config import score_typed_pair
 
 DEFAULT_POOL = 50
 DEFAULT_LIMIT = 10
@@ -68,7 +71,12 @@ class CandidateMatch:
 # Embedding sync
 # --------------------------------------------------------------------------- #
 def _project_loader():
-    return selectinload(Project.skills).selectinload(ProjectSkill.skill)
+    return (
+        selectinload(Project.skills).selectinload(ProjectSkill.skill),
+        selectinload(Project.roles)
+        .selectinload(ProjectRole.skills)
+        .selectinload(ProjectRoleSkill.skill),
+    )
 
 
 def sync_user_embeddings(
@@ -101,7 +109,7 @@ def sync_project_embeddings(
     force: bool = False,
 ) -> int:
     """Embed every (or the given) project whose text changed."""
-    stmt = select(Project).options(_project_loader())
+    stmt = select(Project).options(*_project_loader())
     if project_ids is not None:
         ids = list(project_ids)
         if not ids:
@@ -273,7 +281,7 @@ def rank_projects(
         db.execute(
             select(Project)
             .where(Project.id.in_(project_ids))
-            .options(_project_loader())
+            .options(*_project_loader())
         )
         .scalars()
         .all()
@@ -284,7 +292,7 @@ def rank_projects(
     matches = [
         ProjectMatch(
             project=project,
-            score=score_pair(
+            score=score_typed_pair(
                 candidate,
                 project_profile(project, db, names),
                 weights=weights or DEFAULT_WEIGHTS,
@@ -322,7 +330,7 @@ def rank_users(
     matches = [
         CandidateMatch(
             user=user,
-            score=score_pair(
+            score=score_typed_pair(
                 candidate_profile(user, db, names),
                 target,
                 weights=weights or DEFAULT_WEIGHTS,
@@ -348,7 +356,7 @@ def score_ids(
     """Score a known pair, refreshing both embeddings if needed."""
     user = db.get(User, user_id)
     project = db.execute(
-        select(Project).where(Project.id == project_id).options(_project_loader())
+        select(Project).where(Project.id == project_id).options(*_project_loader())
     ).scalar_one_or_none()
     if user is None or project is None:
         return None
@@ -363,7 +371,7 @@ def score_ids(
         else None
     )
     names = skill_name_map(db)
-    return score_pair(
+    return score_typed_pair(
         candidate_profile(user, db, names),
         project_profile(project, db, names),
         weights=weights or DEFAULT_WEIGHTS,

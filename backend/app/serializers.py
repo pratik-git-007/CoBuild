@@ -16,6 +16,7 @@ from .models import (
     MatchStatus,
     Message,
     OwnerDecision,
+    PostType,
     Project,
     ProjectSkill,
     Swipe,
@@ -86,6 +87,9 @@ def self_out(user: User) -> dict:
             "status": user.status,
             "visibility": user.visibility or {},
             "notification_prefs": user.notification_prefs or {},
+            "open_to": list(user.open_to or []),
+            "startup_commitment": user.startup_commitment or "",
+            "hackathon_experience": bool(user.hackathon_experience),
         }
     )
     return data
@@ -102,6 +106,36 @@ def project_skills_out(project: Project) -> list[dict]:
         }
         for ps in project.skills
     ]
+
+
+def project_roles_out(project: Project) -> list[dict]:
+    return [
+        {
+            "id": role.id,
+            "title": role.title,
+            "commitment": role.commitment or None,
+            "slots": role.slots,
+            "skills": [
+                {
+                    "skill_id": rs.skill_id,
+                    "name": rs.skill.name if rs.skill else "",
+                    "category": rs.skill.category if rs.skill else "",
+                    "priority": rs.priority,
+                    "min_proficiency": rs.min_proficiency,
+                }
+                for rs in role.skills
+            ],
+        }
+        for role in project.roles
+    ]
+
+
+def project_safety_flags(project: Project) -> list[str]:
+    """Non-blocking safety signals shown on cards and detail pages."""
+    flags: list[str] = []
+    if project.post_type == PostType.STARTUP and not (project.compensation or "").strip():
+        flags.append("missing_compensation")
+    return flags
 
 
 def project_out(
@@ -128,6 +162,7 @@ def project_out(
         "description": project.description,
         "pitch": project.pitch,
         "domain": project.domain,
+        "post_type": project.post_type or PostType.PROJECT,
         "stage": project.stage,
         "deadline": project.deadline,
         "team_size": project.team_size,
@@ -135,8 +170,23 @@ def project_out(
         "mode": project.mode,
         "status": project.status,
         "external_link": project.external_link,
+        "event_name": project.event_name or "",
+        "event_url": project.event_url or "",
+        "start_date": project.start_date,
+        "end_date": project.end_date,
+        "registration_deadline": project.registration_deadline,
+        "location": project.location or "",
+        "track_or_theme": project.track_or_theme or "",
+        "max_team_size": project.max_team_size,
+        "industry": project.industry or "",
+        "commitment": project.commitment or None,
+        "compensation": project.compensation or "",
+        "compensation_notes": project.compensation_notes or "",
+        "looking_for_role": project.looking_for_role or "",
         "created_at": project.created_at,
         "skills": project_skills_out(project),
+        "roles": project_roles_out(project),
+        "safety_flags": project_safety_flags(project),
         "team_size_filled": team_filled,
         "interested_count": interested,
     }
@@ -156,7 +206,8 @@ def chat_out(chat: Chat, db: Session, viewer: User) -> dict:
         title = project.title if project else "Team chat"
     else:
         others = [db.get(User, uid) for uid in member_ids if uid != viewer.id]
-        title = ", ".join(o.name or o.email for o in others if o)
+        # NFR-10: never fall back to an email in a chat title.
+        title = ", ".join((o.name or "Teammate") for o in others if o)
 
     last = db.execute(
         select(Message).where(Message.chat_id == chat.id)

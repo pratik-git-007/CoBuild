@@ -13,13 +13,23 @@ from ..database import get_db
 from ..deps import get_current_user, get_verified_user
 from ..matching import engine_name, rank_candidates_for_project, score_match
 from ..models import (
+    Compensation,
     Decision,
+    HackathonMode,
     Match,
     MatchStatus,
     OwnerDecision,
+    PostType,
+    Proficiency,
     Project,
+    ProjectMode,
+    ProjectRole,
+    ProjectRoleSkill,
     ProjectSkill,
+    ProjectStage,
     ProjectStatus,
+    StartupCommitment,
+    StartupStage,
     Swipe,
     User,
 )
@@ -112,6 +122,221 @@ def _apply_skills(project: Project, skills: list, db: Session) -> None:
         )
 
 
+def _role_value(role, name: str, default=None):
+    """Read a field from a ``ProjectRoleIn`` or a plain dict."""
+    if isinstance(role, dict):
+        return role.get(name, default)
+    return getattr(role, name, default)
+
+
+def _skill_row_values(item) -> tuple[int | None, str, str]:
+    if isinstance(item, dict):
+        return (
+            item.get("skill_id"),
+            item.get("priority") or "must",
+            item.get("min_proficiency") or "intermediate",
+        )
+    return (
+        item.skill_id,
+        item.priority or "must",
+        item.min_proficiency or "intermediate",
+    )
+
+
+def _merge_skill_rows(rows: list) -> list[dict]:
+    """Union of skill rows, strongest priority/min level per skill."""
+    merged: dict[int, dict] = {}
+    for item in rows:
+        skill_id, priority, min_proficiency = _skill_row_values(item)
+        if skill_id is None:
+            continue
+        current = merged.get(skill_id)
+        if current is None:
+            merged[skill_id] = {
+                "skill_id": skill_id,
+                "priority": priority,
+                "min_proficiency": min_proficiency,
+            }
+            continue
+        if priority == "must":
+            current["priority"] = "must"
+        if Proficiency.VALUE.get(min_proficiency, 0) > Proficiency.VALUE.get(
+            current["min_proficiency"], 0
+        ):
+            current["min_proficiency"] = min_proficiency
+    return list(merged.values())
+
+
+def _role_skill_items(roles: list) -> list:
+    items: list = []
+    for role in roles:
+        items.extend(_role_value(role, "skills", []) or [])
+    return items
+
+
+def _flatten_role_skills(roles: list) -> list[dict]:
+    """Union of role skills, strongest priority/min level per skill."""
+    return _merge_skill_rows(_role_skill_items(roles))
+
+
+def _apply_roles(project: Project, roles: list, db: Session) -> None:
+    """Replace a post's roles and their per-role skills."""
+    project.roles.clear()
+    db.flush()
+    for role in roles:
+        title = (_role_value(role, "title", "") or "").strip()[:120] or "Teammate"
+        commitment = (_role_value(role, "commitment", "") or "")[:20]
+        slots = max(1, int(_role_value(role, "slots", 1) or 1))
+        created = ProjectRole(
+            project_id=project.id,
+            title=title,
+            commitment=commitment,
+            slots=slots,
+        )
+        project.roles.append(created)
+        seen: set[int] = set()
+        for item in (_role_value(role, "skills", []) or []):
+            skill_id, priority, min_proficiency = _skill_row_values(item)
+            if skill_id is None or skill_id in seen:
+                continue
+            seen.add(skill_id)
+            created.skills.append(
+                ProjectRoleSkill(
+                    skill_id=skill_id,
+                    priority=priority,
+                    min_proficiency=min_proficiency,
+                )
+            )
+    db.flush()
+
+
+def _ensure_default_role(project: Project, skills: list, db: Session) -> None:
+    """Keep a single default role in sync with a legacy flat skill list.
+
+    Posts with multiple roles are left alone: an old client patching only
+    ``skills`` should not destroy the role structure it does not know about.
+    """
+    if len(project.roles) > 1:
+        return
+    if project.roles:
+        role = project.roles[0]
+        role.skills.clear()
+        db.flush()
+    else:
+        role = ProjectRole(
+            project_id=project.id,
+            title=(project.looking_for_role or "").strip()[:120] or "Teammate",
+            commitment=(project.commitment or "")[:20],
+            slots=max((project.team_size or 1) - 1, 1),
+        )
+        project.roles.append(role)
+        db.flush()
+
+    seen: set[int] = set()
+    for item in skills:
+        skill_id, priority, min_proficiency = _skill_row_values(item)
+        if skill_id is None or skill_id in seen:
+            continue
+        seen.add(skill_id)
+        role.skills.append(
+            ProjectRoleSkill(
+                skill_id=skill_id,
+                priority=priority,
+                min_proficiency=min_proficiency,
+            )
+        )
+    db.flush()
+
+
+def _validate_project_type_fields(project: Project) -> None:
+    """Cross-field validation after create/update values are merged."""
+    post_type = project.post_type or PostType.PROJECT
+    if post_type not in PostType.ALL:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "post_type must be project, hackathon or startup",
+        )
+
+    if post_type == PostType.HACKATHON:
+        if project.mode not in HackathonMode.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "hackathon mode must be online, offline or hybrid",
+            )
+        if project.stage not in ProjectStage.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "hackathon stage must be idea, prototype or in_progress",
+            )
+        if not (project.event_name or "").strip():
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "event_name is required for hackathons",
+            )
+        if project.start_date is None or project.end_date is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "start_date and end_date are required for hackathons",
+            )
+        if project.end_date <= project.start_date:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "end_date must be after start_date",
+            )
+        if (
+            project.registration_deadline is not None
+            and project.registration_deadline >= project.start_date
+        ):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "registration_deadline must be before start_date",
+            )
+        if (
+            project.max_team_size is not None
+            and project.team_size > project.max_team_size
+        ):
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "team_size cannot exceed max_team_size",
+            )
+
+    elif post_type == PostType.STARTUP:
+        if project.stage not in StartupStage.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "startup stage must be idea, mvp, early_traction or revenue",
+            )
+        if project.mode not in ProjectMode.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "startup mode must be remote, on_campus or either",
+            )
+        # Missing compensation is allowed and surfaced as a safety flag; only
+        # unknown values are rejected.
+        if project.compensation and project.compensation not in Compensation.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "compensation must be equity, paid, unpaid or negotiable",
+            )
+        if project.commitment and project.commitment not in StartupCommitment.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "commitment must be part_time, full_time or flexible",
+            )
+
+    else:
+        if project.stage not in ProjectStage.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "stage must be idea, prototype or in_progress",
+            )
+        if project.mode not in ProjectMode.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "mode must be remote, on_campus or either",
+            )
+
+
 # --------------------------------------------------------------------------- #
 # FR-3.1 – FR-3.3 create
 # --------------------------------------------------------------------------- #
@@ -133,10 +358,24 @@ def create_project(
             f"Active project limit reached ({settings.max_active_projects}). "
             "Close a project first.",
         )
-    project = Project(owner_id=user.id, **payload.model_dump(exclude={"skills"}))
+    project = Project(
+        owner_id=user.id,
+        **payload.model_dump(exclude={"skills", "roles"}),
+    )
+    _validate_project_type_fields(project)
     db.add(project)
     db.flush()
-    _apply_skills(project, payload.skills, db)
+
+    if payload.roles:
+        _apply_roles(project, payload.roles, db)
+        flat = _merge_skill_rows(
+            [*(payload.skills or []), *_role_skill_items(payload.roles)]
+        )
+        _apply_skills(project, flat, db)
+    else:
+        _apply_skills(project, payload.skills, db)
+        _ensure_default_role(project, payload.skills, db)
+
     db.commit()
     db.refresh(project)
     _refresh_project_scores(db, project.id)
@@ -150,6 +389,7 @@ def create_project(
 def list_projects(
     mine: bool = False,
     status_filter: str | None = Query(default=None, alias="status"),
+    post_type: str | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -158,6 +398,13 @@ def list_projects(
         stmt = stmt.where(Project.owner_id == user.id)
     if status_filter:
         stmt = stmt.where(Project.status == status_filter)
+    if post_type:
+        if post_type not in PostType.ALL:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "post_type must be project, hackathon or startup",
+            )
+        stmt = stmt.where(Project.post_type == post_type)
     projects = db.execute(
         stmt.order_by(Project.created_at.desc()).limit(200)
     ).scalars().all()
@@ -188,6 +435,7 @@ def update_project(
     _require_owner(project, user)
     data = payload.model_dump(exclude_unset=True)
     skills = data.pop("skills", None)
+    roles = data.pop("roles", None)
 
     new_status = data.get("status")
     if new_status and new_status not in (
@@ -198,8 +446,18 @@ def update_project(
 
     for field, value in data.items():
         setattr(project, field, value)
-    if skills is not None:
+
+    if roles is not None:
+        _apply_roles(project, roles, db)
+        flat = _merge_skill_rows(
+            [*(skills or []), *_role_skill_items(roles)]
+        )
+        _apply_skills(project, flat, db)
+    elif skills is not None:
         _apply_skills(project, skills, db)
+        _ensure_default_role(project, skills, db)
+
+    _validate_project_type_fields(project)
 
     # FR-3.5: marking full closes the project to new interest automatically
     if new_status == ProjectStatus.FULL:

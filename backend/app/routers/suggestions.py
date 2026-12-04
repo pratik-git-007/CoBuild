@@ -8,7 +8,7 @@ live loop so ``MATCHING_ENGINE=legacy`` is a full rollback.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from ..database import get_db
 from ..deps import get_verified_user
 from ..matching import engine_name, rank_projects_for_candidate
 from ..matching.reasons import public_breakdown
-from ..models import Project, ProjectStatus, User
+from ..models import PostType, Project, ProjectStatus, User
 from ..schemas import SuggestedProjectOut
 from ..serializers import project_out
 
@@ -38,8 +38,11 @@ def _legacy_feed(
     domain: str | None,
     max_hours: int | None,
     mode: str | None,
+    post_type: str | None = None,
 ):
     stmt = select(Project).where(Project.status == ProjectStatus.OPEN)
+    if post_type:
+        stmt = stmt.where(Project.post_type == post_type)
     if domain:
         stmt = stmt.where(Project.domain.ilike(domain.strip()))
     if max_hours is not None:
@@ -71,10 +74,16 @@ def suggested_projects(
     domain: str | None = None,                            # FR-4.9
     max_hours: int | None = Query(default=None, ge=0),    # FR-4.9
     mode: str | None = None,                              # FR-4.9
+    post_type: str | None = None,                         # project | hackathon | startup
     user: User = Depends(get_verified_user),
     db: Session = Depends(get_db),
 ):
     """Ranked Suggested Projects feed for the signed-in candidate."""
+    if post_type and post_type not in PostType.ALL:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "post_type must be project, hackathon or startup",
+        )
     if engine_name() == "ai":
         from ..matching.feed import project_feed
 
@@ -95,20 +104,33 @@ def suggested_projects(
                 domain=domain,
                 max_hours=max_hours,
                 mode=mode,
+                post_type=post_type,
             )
         ]
 
-    return _legacy_feed(db, user, offset, limit, domain, max_hours, mode)
+    return _legacy_feed(
+        db, user, offset, limit, domain, max_hours, mode, post_type=post_type
+    )
 
 
 @router.get("/projects/count")
-def suggested_count(user: User = Depends(get_verified_user), db: Session = Depends(get_db)):
+def suggested_count(
+    post_type: str | None = None,
+    user: User = Depends(get_verified_user),
+    db: Session = Depends(get_db),
+):
+    if post_type and post_type not in PostType.ALL:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "post_type must be project, hackathon or startup",
+        )
     if engine_name() == "ai":
         from ..matching.feed import project_feed_count
 
-        return {"count": project_feed_count(db, user)}
+        return {"count": project_feed_count(db, user, post_type=post_type)}
 
-    projects = db.execute(
-        select(Project).where(Project.status == ProjectStatus.OPEN).limit(1000)
-    ).scalars().all()
+    stmt = select(Project).where(Project.status == ProjectStatus.OPEN)
+    if post_type:
+        stmt = stmt.where(Project.post_type == post_type)
+    projects = db.execute(stmt.limit(1000)).scalars().all()
     return {"count": len(rank_projects_for_candidate(user, projects, db))}

@@ -11,9 +11,12 @@ from sqlalchemy import func, select
 
 from .database import SessionLocal
 from .models import (
+    PostType,
     Priority,
     Proficiency,
     Project,
+    ProjectRole,
+    ProjectRoleSkill,
     ProjectSkill,
     ProjectStage,
     ProjectMode,
@@ -261,6 +264,218 @@ DEMO_PROJECTS = [
     ),
 ]
 
+# Hackathon and startup demo content. Kept separate from DEMO_PROJECTS so the
+# original project seed stays untouched; each entry owns its roles and skills.
+DEMO_TYPED_PROJECTS: list[dict] = [
+    {
+        "owner_email": "priya@example.com",
+        "post_type": PostType.HACKATHON,
+        "title": "HackCampus 2027 — AI for Good",
+        "pitch": "48 hours to ship an AI tool that improves campus life.",
+        "description": (
+            "HackCampus is back with an AI-for-good track. Bring an idea, form a "
+            "team and ship a working demo in 48 hours. We have mentors for ML, "
+            "frontend and product, plus prizes for the best campus impact."
+        ),
+        "domain": "AI",
+        "stage": ProjectStage.IDEA,
+        "hours_per_week": 16,
+        "mode": "hybrid",
+        "team_size": 5,
+        "deadline_in_days": None,
+        "event_name": "HackCampus 2027",
+        "event_url": "https://example.com/hackcampus-2027",
+        "start_in_days": 45,
+        "end_in_days": 47,
+        "registration_in_days": 30,
+        "location": "IIIT Hyderabad",
+        "track_or_theme": "AI for Good",
+        "max_team_size": 8,
+        "skills": [
+            ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("Machine Learning", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("UI/UX Design", Priority.NICE, Proficiency.BEGINNER),
+            ("Figma", Priority.NICE, Proficiency.BEGINNER),
+        ],
+        "roles": [
+            {
+                "title": "Frontend developer",
+                "commitment": "flexible",
+                "slots": 2,
+                "skills": [
+                    ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+                ],
+            },
+            {
+                "title": "ML engineer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("Machine Learning", Priority.MUST, Proficiency.INTERMEDIATE),
+                ],
+            },
+            {
+                "title": "Product designer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("UI/UX Design", Priority.NICE, Proficiency.BEGINNER),
+                    ("Figma", Priority.NICE, Proficiency.BEGINNER),
+                ],
+            },
+        ],
+    },
+    {
+        "owner_email": "arjun@example.com",
+        "post_type": PostType.HACKATHON,
+        "title": "CodeSprint Fintech 2027",
+        "pitch": "Build a money tool in a weekend — online, open to all colleges.",
+        "description": (
+            "A weekend fintech sprint focused on budgeting and campus payments. "
+            "Teams of up to four, fully online. We are looking for a frontend "
+            "developer to pair with our backend lead."
+        ),
+        "domain": "Fintech",
+        "stage": ProjectStage.IDEA,
+        "hours_per_week": 12,
+        "mode": "online",
+        "team_size": 3,
+        "deadline_in_days": None,
+        "event_name": "CodeSprint Fintech 2027",
+        "event_url": "https://example.com/codesprint-fintech",
+        "start_in_days": 60,
+        "end_in_days": 61,
+        "registration_in_days": 45,
+        "location": "Remote",
+        "track_or_theme": "Fintech",
+        "max_team_size": 4,
+        "skills": [
+            ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("Next.js", Priority.NICE, Proficiency.BEGINNER),
+            ("Backend Development", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("SQL", Priority.MUST, Proficiency.INTERMEDIATE),
+        ],
+        "roles": [
+            {
+                "title": "Frontend developer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("Next.js", Priority.NICE, Proficiency.BEGINNER),
+                ],
+            },
+            {
+                "title": "Backend developer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("Backend Development", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("SQL", Priority.MUST, Proficiency.INTERMEDIATE),
+                ],
+            },
+        ],
+    },
+    {
+        "owner_email": "sneha@example.com",
+        "post_type": PostType.STARTUP,
+        "title": "StudyBuddy AI",
+        "pitch": "An AI study planner that adapts to your exam schedule.",
+        "description": (
+            "We are building a study planner that turns a syllabus and exam dates "
+            "into a realistic daily plan. The ML prototype is working; we need a "
+            "frontend engineer to help ship the first student beta."
+        ),
+        "domain": "AI",
+        "stage": "mvp",
+        "hours_per_week": 10,
+        "mode": "remote",
+        "team_size": 3,
+        "deadline_in_days": 90,
+        "industry": "AI",
+        "commitment": "part_time",
+        "compensation": "equity",
+        "compensation_notes": "3–5% equity with a one-year vest for the first engineer.",
+        "looking_for_role": "Frontend engineer",
+        "skills": [
+            ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("Next.js", Priority.NICE, Proficiency.BEGINNER),
+            ("Python", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("Machine Learning", Priority.MUST, Proficiency.INTERMEDIATE),
+        ],
+        "roles": [
+            {
+                "title": "Frontend engineer",
+                "commitment": "part_time",
+                "slots": 1,
+                "skills": [
+                    ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("Next.js", Priority.NICE, Proficiency.BEGINNER),
+                ],
+            },
+            {
+                "title": "ML engineer",
+                "commitment": "part_time",
+                "slots": 1,
+                "skills": [
+                    ("Python", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("Machine Learning", Priority.MUST, Proficiency.INTERMEDIATE),
+                ],
+            },
+        ],
+    },
+    {
+        "owner_email": "meera@example.com",
+        "post_type": PostType.STARTUP,
+        "title": "CampusCrate",
+        "pitch": "A student marketplace for renting and swapping campus gear.",
+        "description": (
+            "CampusCrate helps students rent, lend and swap things like monitors, "
+            "lab kits and event equipment instead of buying new. We are at the idea "
+            "stage and looking for a frontend developer and a product designer to "
+            "build the first prototype with us."
+        ),
+        "domain": "Web",
+        "stage": "idea",
+        "hours_per_week": 6,
+        "mode": "on_campus",
+        "team_size": 3,
+        "deadline_in_days": 75,
+        "industry": "Campus commerce",
+        "commitment": "flexible",
+        # Intentionally left blank so the demo shows the missing-compensation
+        # safety flag on cards and detail pages.
+        "compensation": "",
+        "compensation_notes": "",
+        "looking_for_role": "Frontend developer and product designer",
+        "skills": [
+            ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("UI/UX Design", Priority.MUST, Proficiency.INTERMEDIATE),
+            ("Figma", Priority.MUST, Proficiency.INTERMEDIATE),
+        ],
+        "roles": [
+            {
+                "title": "Frontend developer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("React", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("UI/UX Design", Priority.NICE, Proficiency.BEGINNER),
+                ],
+            },
+            {
+                "title": "Product designer",
+                "commitment": "flexible",
+                "slots": 1,
+                "skills": [
+                    ("Figma", Priority.MUST, Proficiency.INTERMEDIATE),
+                    ("UI/UX Design", Priority.MUST, Proficiency.INTERMEDIATE),
+                ],
+            },
+        ],
+    },
+]
+
 
 def ensure_seed() -> None:
     db = SessionLocal()
@@ -348,7 +563,112 @@ def ensure_seed() -> None:
             )
             db.add(project)
             db.flush()
+            # Fresh installs bypass the migration backfill, so seed the same
+            # default role the migration creates for existing posts.
+            role = ProjectRole(
+                project_id=project.id,
+                title="Teammate",
+                slots=max(team_size - 1, 1),
+            )
+            db.add(role)
+            db.flush()
             for skill_name, priority, min_prof in skills:
+                skill = db.execute(
+                    select(Skill).where(Skill.name == skill_name)
+                ).scalar_one_or_none()
+                if skill:
+                    db.add(
+                        ProjectSkill(
+                            project_id=project.id,
+                            skill_id=skill.id,
+                            priority=priority,
+                            min_proficiency=min_prof,
+                        )
+                    )
+                    db.add(
+                        ProjectRoleSkill(
+                            role_id=role.id,
+                            skill_id=skill.id,
+                            priority=priority,
+                            min_proficiency=min_prof,
+                        )
+                    )
+            db.commit()
+
+        # ---- Demo hackathons and startups ----
+        for spec in DEMO_TYPED_PROJECTS:
+            existing = db.execute(
+                select(Project).where(Project.title == spec["title"])
+            ).scalar_one_or_none()
+            if existing:
+                continue
+            owner = db.execute(
+                select(User).where(User.email == spec["owner_email"])
+            ).scalar_one()
+            today = dt.date.today()
+
+            def in_days(key: str) -> dt.date | None:
+                days = spec.get(key)
+                return today + dt.timedelta(days=days) if days is not None else None
+
+            project = Project(
+                owner_id=owner.id,
+                title=spec["title"],
+                pitch=spec["pitch"],
+                description=spec["description"],
+                post_type=spec["post_type"],
+                domain=spec.get("domain", ""),
+                stage=spec["stage"],
+                deadline=in_days("deadline_in_days"),
+                hours_per_week=spec["hours_per_week"],
+                mode=spec["mode"],
+                team_size=spec["team_size"],
+                status="open",
+                event_name=spec.get("event_name", ""),
+                event_url=spec.get("event_url", ""),
+                start_date=in_days("start_in_days"),
+                end_date=in_days("end_in_days"),
+                registration_deadline=in_days("registration_in_days"),
+                location=spec.get("location", ""),
+                track_or_theme=spec.get("track_or_theme", ""),
+                max_team_size=spec.get("max_team_size"),
+                industry=spec.get("industry", ""),
+                commitment=spec.get("commitment", ""),
+                compensation=spec.get("compensation", ""),
+                compensation_notes=spec.get("compensation_notes", ""),
+                looking_for_role=spec.get("looking_for_role", ""),
+            )
+            db.add(project)
+            db.flush()
+
+            flat: dict[str, tuple[str, str]] = {}
+            for role_spec in spec["roles"]:
+                role = ProjectRole(
+                    project_id=project.id,
+                    title=role_spec["title"],
+                    commitment=role_spec.get("commitment", ""),
+                    slots=role_spec["slots"],
+                )
+                db.add(role)
+                db.flush()
+                for skill_name, priority, min_prof in role_spec["skills"]:
+                    skill = db.execute(
+                        select(Skill).where(Skill.name == skill_name)
+                    ).scalar_one_or_none()
+                    if skill is None:
+                        continue
+                    db.add(
+                        ProjectRoleSkill(
+                            role_id=role.id,
+                            skill_id=skill.id,
+                            priority=priority,
+                            min_proficiency=min_prof,
+                        )
+                    )
+                    if skill_name not in flat or priority == Priority.MUST:
+                        flat[skill_name] = (priority, min_prof)
+
+            for skill_name, (priority, min_prof) in flat.items():
                 skill = db.execute(
                     select(Skill).where(Skill.name == skill_name)
                 ).scalar_one_or_none()

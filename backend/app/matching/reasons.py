@@ -32,9 +32,22 @@ def learning_coverage(
     return round(hits / len(project.skills), 3)
 
 
-def build_reasons(result: MatchScore) -> list[str]:
+def build_reasons(
+    result: MatchScore,
+    candidate: CandidateProfile | None = None,
+    project: ProjectProfile | None = None,
+) -> list[str]:
     """2-6 short sentences that explain the number, derived only from it."""
     reasons: list[str] = []
+
+    if result.best_role is not None and result.best_role.title:
+        reasons.append(f"Best fit: {result.best_role.title}")
+
+    # Type-specific context comes before skill detail so safety information is
+    # never pushed out by a long skill list.
+    from .type_config import type_reasons
+
+    reasons.extend(type_reasons(result, project, candidate))
 
     for match in result.matched:
         reasons.append(f"Matches {match.priority}-have skill {match.name}")
@@ -97,6 +110,9 @@ def public_breakdown(payload: dict | None) -> dict:
         "flags": data.get("flags") or [],
         "matched_skills": data.get("matched_skills") or [],
         "missing_skills": data.get("missing_skills") or [],
+        "post_type": data.get("post_type") or "project",
+        "best_role": data.get("best_role"),
+        "role_scores": data.get("role_scores") or [],
     }
 
 
@@ -117,6 +133,6 @@ def breakdown_payload(
     components["learning"] = learning_coverage(candidate, project)
     components["reputation"] = 0.0
     payload["components"] = components
-    payload["reasons"] = build_reasons(result)
+    payload["reasons"] = build_reasons(result, candidate, project)
     payload["matched_skill_ids"] = matched_skill_ids(result, skill_ids)
     return payload

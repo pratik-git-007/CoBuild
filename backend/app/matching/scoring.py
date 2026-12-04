@@ -18,8 +18,9 @@ text of descriptions (used solely for semantic similarity) are scored.
 """
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from ..models import Priority, Proficiency
@@ -76,6 +77,21 @@ class CandidateProfile:
     interests: tuple[str, ...] = ()
     text: str = ""                       # bio + past-project text (contact-scrubbed)
     evidence: int | None = None          # override for the new-user baseline
+    # Type-aware preferences (step 5); empty defaults keep old callers intact.
+    open_to: tuple[str, ...] = ()
+    startup_commitment: str = ""
+    hackathon_experience: bool = False
+
+
+@dataclass(frozen=True)
+class RoleProfile:
+    """One open role on a post, with its own requirements."""
+
+    title: str
+    skills: tuple["RequiredSkill", ...] = ()
+    commitment: str = ""
+    slots: int = 1
+    id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +104,18 @@ class ProjectProfile:
     status: str = "open"
     team_size: int = 1
     team_filled: int = 0
+    # Type-aware fields (step 5); defaults preserve project scoring.
+    post_type: str = "project"
+    roles: tuple[RoleProfile, ...] = ()
+    start_date: dt.date | None = None
+    end_date: dt.date | None = None
+    registration_deadline: dt.date | None = None
+    commitment: str = ""
+    compensation: str = ""
+    industry: str = ""
+    max_team_size: int | None = None
+    mode: str = "either"
+    stage: str = ""
 
 
 # --------------------------------------------------------------------------- #
@@ -116,6 +144,26 @@ class SkillMatch:
 
 
 @dataclass(frozen=True)
+class RoleScore:
+    """Score for one role, used to show the best-fitting role on a post."""
+
+    title: str
+    score: float
+    slots: int = 1
+    commitment: str = ""
+    id: int | None = None
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "score": round(self.score, 1),
+            "slots": self.slots,
+            "commitment": self.commitment,
+        }
+
+
+@dataclass(frozen=True)
 class MatchScore:
     score: float
     components: dict[str, float]
@@ -131,6 +179,9 @@ class MatchScore:
     interest_fit: float
     flags: tuple[str, ...] = ()
     version: str = SCORE_VERSION
+    post_type: str = "project"
+    best_role: RoleScore | None = None
+    role_scores: tuple[RoleScore, ...] = ()
 
     @property
     def matched_skills(self) -> list[str]:
@@ -158,6 +209,9 @@ class MatchScore:
             "missing_skills": self.missing_skills,
             "flags": list(self.flags),
             "version": self.version,
+            "post_type": self.post_type,
+            "best_role": self.best_role.as_dict() if self.best_role else None,
+            "role_scores": [role.as_dict() for role in self.role_scores],
         }
 
 
@@ -444,4 +498,5 @@ def score_pair(
         interest_fit=round(interest, 3),
         flags=tuple(flags),
         version=SCORE_VERSION,
+        post_type=project.post_type or "project",
     )

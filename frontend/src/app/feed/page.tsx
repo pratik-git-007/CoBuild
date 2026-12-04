@@ -8,6 +8,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import type { PostType } from '@/lib/types';
 import { SwipeDeck } from '@/components/SwipeDeck';
 import { inputClass, secondaryButtonClass } from '@/components/ui';
 
@@ -19,16 +21,54 @@ const MatchCelebration = dynamic(
 );
 
 const DOMAINS = ['', 'AI', 'Web', 'Fintech', 'Health', 'Mobile', 'Design', 'DevOps', 'Blockchain'];
-const MODES = [
+
+type TypeFilter = '' | PostType;
+
+const TYPE_CHIPS: { value: TypeFilter; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'project', label: 'Projects' },
+  { value: 'hackathon', label: 'Hackathons' },
+  { value: 'startup', label: 'Startups' },
+];
+
+const PROJECT_MODES = [
   { value: '', label: 'Any mode' },
   { value: 'remote', label: 'Remote' },
   { value: 'on_campus', label: 'On-campus' },
   { value: 'either', label: 'Either' },
 ];
 
+const HACKATHON_MODES = [
+  { value: '', label: 'Any mode' },
+  { value: 'online', label: 'Online' },
+  { value: 'offline', label: 'Offline' },
+  { value: 'hybrid', label: 'Hybrid' },
+];
+
+const ALL_MODES = [
+  ...PROJECT_MODES,
+  ...HACKATHON_MODES.filter(
+    (mode) => !PROJECT_MODES.some((projectMode) => projectMode.value === mode.value),
+  ),
+];
+
+function defaultPostType(openTo?: string[]): TypeFilter {
+  const first = openTo?.find(
+    (value): value is PostType =>
+      value === 'project' || value === 'hackathon' || value === 'startup',
+  );
+  return first ?? '';
+}
+
 export default function FeedPage() {
   const router = useRouter();
-  const [filters, setFilters] = useState({ domain: '', max_hours: '', mode: '' });
+  const { user } = useAuth();
+  const [filters, setFilters] = useState({
+    post_type: defaultPostType(user?.open_to) as TypeFilter,
+    domain: '',
+    max_hours: '',
+    mode: '',
+  });
   const [showFilters, setShowFilters] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [match, setMatch] = useState<{
@@ -41,17 +81,52 @@ export default function FeedPage() {
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, v]) => v !== '') as [string, string][],
   ).toString();
+  const countQuery = query ? `?${query}` : '';
 
   useEffect(() => {
     api
-      .get<{ count: number }>('/api/suggestions/projects/count')
+      .get<{ count: number }>(`/api/suggestions/projects/count${countQuery}`)
       .then((d) => setCount(d.count))
       .catch(() => setCount(null));
-  }, [refreshKey]);
+  }, [refreshKey, countQuery]);
 
   const onSwiped = useCallback(() => {
     setCount((c) => (c === null ? c : Math.max(0, c - 1)));
   }, []);
+
+  function chooseType(next: TypeFilter) {
+    setFilters((current) => {
+      const modeOptions =
+        next === 'hackathon'
+          ? HACKATHON_MODES
+          : next === 'project' || next === 'startup'
+            ? PROJECT_MODES
+            : ALL_MODES;
+      const modeValues = modeOptions.map((mode) => mode.value);
+      return {
+        ...current,
+        post_type: next,
+        domain: next === '' || next === 'project' ? current.domain : '',
+        mode: modeValues.includes(current.mode) ? current.mode : '',
+      };
+    });
+  }
+
+  const showDomain = filters.post_type === '' || filters.post_type === 'project';
+  const modeOptions =
+    filters.post_type === 'hackathon'
+      ? HACKATHON_MODES
+      : filters.post_type === 'project' || filters.post_type === 'startup'
+        ? PROJECT_MODES
+        : ALL_MODES;
+  const typeNoun =
+    filters.post_type === 'hackathon'
+      ? 'hackathons'
+      : filters.post_type === 'startup'
+        ? 'startups'
+        : filters.post_type === 'project'
+          ? 'projects'
+          : 'posts';
 
   return (
     <div>
@@ -59,7 +134,9 @@ export default function FeedPage() {
         <div>
           <h1 className="text-xl font-bold">Suggested for you</h1>
           <p className="text-sm text-zinc-500">
-            {count === null ? 'Ranked by compatibility' : `${count} open projects match your profile`}
+            {count === null
+              ? 'Ranked by compatibility'
+              : `${count} open ${typeNoun} match your profile`}
           </p>
         </div>
         <button
@@ -71,6 +148,38 @@ export default function FeedPage() {
         </button>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="Filter by post type"
+          className="flex flex-wrap gap-1.5"
+        >
+          {TYPE_CHIPS.map((chip) => {
+            const active = filters.post_type === chip.value;
+            return (
+              <button
+                key={chip.value || 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => chooseType(chip.value)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition ${
+                  active
+                    ? 'bg-indigo-600 text-white ring-indigo-600'
+                    : 'bg-white text-zinc-600 ring-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+        {user?.open_to?.length ? (
+          <span className="text-xs text-zinc-500">
+            Based on your open-to preferences
+          </span>
+        ) : null}
+      </div>
+
       <AnimatePresence>
         {showFilters && (
           <motion.div
@@ -79,19 +188,27 @@ export default function FeedPage() {
             exit={{ height: 0, opacity: 0 }}
             className="mb-4 overflow-hidden"
           >
-            <div className="grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 sm:grid-cols-3">
-              <label className="text-sm">
-                <span className="mb-1 block font-medium text-zinc-700">Domain</span>
-                <select
-                  className={inputClass}
-                  value={filters.domain}
-                  onChange={(e) => setFilters((f) => ({ ...f, domain: e.target.value }))}
-                >
-                  {DOMAINS.map((d) => (
-                    <option key={d} value={d}>{d || 'Any domain'}</option>
-                  ))}
-                </select>
-              </label>
+            <div
+              className={`grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 ${
+                showDomain ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+              }`}
+            >
+              {showDomain && (
+                <label className="text-sm">
+                  <span className="mb-1 block font-medium text-zinc-700">
+                    Domain <span className="font-normal text-zinc-400">(projects)</span>
+                  </span>
+                  <select
+                    className={inputClass}
+                    value={filters.domain}
+                    onChange={(e) => setFilters((f) => ({ ...f, domain: e.target.value }))}
+                  >
+                    {DOMAINS.map((d) => (
+                      <option key={d} value={d}>{d || 'Any domain'}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="text-sm">
                 <span className="mb-1 block font-medium text-zinc-700">Max hours / week</span>
                 <input
@@ -111,12 +228,12 @@ export default function FeedPage() {
                   value={filters.mode}
                   onChange={(e) => setFilters((f) => ({ ...f, mode: e.target.value }))}
                 >
-                  {MODES.map((m) => (
+                  {modeOptions.map((m) => (
                     <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
                 </select>
               </label>
-              <div className="sm:col-span-3">
+              <div className={showDomain ? 'sm:col-span-3' : 'sm:col-span-2'}>
                 <button
                   onClick={() => setRefreshKey((k) => k + 1)}
                   className="text-sm font-medium text-indigo-600 hover:underline"
@@ -137,7 +254,7 @@ export default function FeedPage() {
         emptyAction={
           <>
             <Link href="/projects" className={secondaryButtonClass}>
-              Browse projects
+              Browse all posts
             </Link>
             <Link href="/profile" className="text-sm font-medium text-indigo-600 hover:underline">
               Improve profile
@@ -151,7 +268,7 @@ export default function FeedPage() {
         <MatchCelebration
           projectTitle={match.title}
           otherName={match.ownerName}
-          otherRole="Project owner"
+          otherRole="Post owner"
           onSendMessage={() => router.push(`/matches/${match.id}`)}
           onKeepSwiping={() => setMatch(null)}
         />

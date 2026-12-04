@@ -3,6 +3,12 @@
 // Small shared UI primitives used across screens.
 
 import type { ReactNode } from 'react';
+import type { Project } from '@/lib/types';
+import {
+  POST_TYPE_LABELS,
+  STARTUP_STAGE_LABELS,
+  hackathonTiming,
+} from '@/lib/postTypes';
 import { OrbitMark } from './3d/OrbitMark';
 
 export function ScoreBadge({ score }: { score: number }) {
@@ -140,6 +146,106 @@ export function StagePill({ stage }: { stage: string }) {
     <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
       {label[stage] ?? stage}
     </span>
+  );
+}
+
+export function PostTypeBadge({ type }: { type?: string }) {
+  const key =
+    type === 'hackathon' || type === 'startup' ? type : 'project';
+  const styles = {
+    project: 'bg-indigo-100 text-indigo-700 ring-indigo-200',
+    hackathon: 'bg-amber-100 text-amber-800 ring-amber-200',
+    startup: 'bg-emerald-100 text-emerald-700 ring-emerald-200',
+  } as const;
+  const icons = { project: '🚀', hackathon: '🏆', startup: '💡' } as const;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${styles[key]}`}
+    >
+      <span aria-hidden>{icons[key]}</span>
+      {POST_TYPE_LABELS[key]}
+    </span>
+  );
+}
+
+export function HackathonTimingBadge({ project }: { project: Project }) {
+  const timing = hackathonTiming(project);
+  if (!timing.label) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${
+        timing.closingSoon
+          ? 'bg-amber-100 text-amber-800 ring-amber-200'
+          : 'bg-zinc-100 text-zinc-600 ring-zinc-200'
+      }`}
+    >
+      {timing.closingSoon ? '⏳ Closing soon' : timing.label}
+    </span>
+  );
+}
+
+export function StartupStageBadge({ stage }: { stage: string }) {
+  return (
+    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+      {STARTUP_STAGE_LABELS[stage] ?? stage.replace(/_/g, ' ')}
+    </span>
+  );
+}
+
+// --------------------------------------------------------------------------- //
+// Safety signals (step 6)
+// --------------------------------------------------------------------------- //
+const SAFETY_FLAG_LABELS: Record<string, string> = {
+  missing_compensation:
+    'Compensation is not specified — ask the founder before committing.',
+  unpaid_startup:
+    'This role is unpaid — confirm the arrangement before committing.',
+};
+
+export function safetyFlagLabel(flag: string): string {
+  return SAFETY_FLAG_LABELS[flag] ?? flag.replace(/_/g, ' ');
+}
+
+export function SafetyFlagsBadge({ flags }: { flags?: string[] }) {
+  const active = (flags ?? []).filter(Boolean);
+  if (active.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {active.map((flag) => (
+        <span
+          key={flag}
+          title={safetyFlagLabel(flag)}
+          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200"
+        >
+          <span aria-hidden>⚠</span>
+          {flag === 'missing_compensation'
+            ? 'Compensation not set'
+            : safetyFlagLabel(flag)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function SafetyNotice({ flags }: { flags?: string[] }) {
+  const active = (flags ?? []).filter(Boolean);
+  if (active.length === 0) return null;
+  return (
+    <div
+      role="note"
+      className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200"
+    >
+      <p className="font-semibold">Safety note</p>
+      <ul className="mt-1 list-inside list-disc space-y-0.5">
+        {active.map((flag) => (
+          <li key={flag}>{safetyFlagLabel(flag)}</li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-amber-800">
+        CoBuild does not manage agreements. Verify details directly before
+        committing.
+      </p>
+    </div>
   );
 }
 

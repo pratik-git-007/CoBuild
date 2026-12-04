@@ -307,6 +307,10 @@ def test_profiles_cannot_carry_protected_attributes():
         "interests",
         "text",
         "evidence",
+        # Type preferences affect matching but are not protected attributes.
+        "open_to",
+        "startup_commitment",
+        "hackathon_experience",
     }
     allowed_skill = {"name", "category", "proficiency", "wants_to_learn", "related", "source", "confidence"}
     assert {f.name for f in dataclasses.fields(CandidateProfile)} == allowed_candidate

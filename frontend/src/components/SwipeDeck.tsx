@@ -1,6 +1,6 @@
 'use client';
 
-// Swipeable project deck (FR-5): drag gestures + button/keyboard controls
+// Swipeable post deck (FR-5): drag gestures + button/keyboard controls
 // (FR-5.11), batches of 10 in rank order (FR-5.12), full detail on tap
 // (FR-5.8), undo (FR-5.7), save for later, super interest (FR-5.9).
 
@@ -20,10 +20,33 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { SuggestedProject } from '@/lib/types';
-import { ScoreBadge, SkillChip, Spinner, StagePill, secondaryButtonClass } from './ui';
+import {
+  COMMITMENT_LABELS,
+  COMPENSATION_LABELS,
+  STARTUP_STAGE_LABELS,
+  formatDate,
+  formatDateRange,
+  hackathonTiming,
+  isExpiredHackathon,
+  labelFrom,
+  postTypeOf,
+} from '@/lib/postTypes';
+import {
+  HackathonTimingBadge,
+  PostTypeBadge,
+  SafetyFlagsBadge,
+  SafetyNotice,
+  ScoreBadge,
+  SkillChip,
+  Spinner,
+  StagePill,
+  StartupStageBadge,
+  secondaryButtonClass,
+} from './ui';
 import { OrbitMark } from './3d/OrbitMark';
 
 interface Props {
@@ -49,14 +72,25 @@ export function SwipeDeck({ onSwiped, onMatch, emptyAction, query = '' }: Props)
 
   const loadBatch = useCallback(async (append: boolean) => {
     try {
-      const qs = query ? `&${query}` : '';
-      const batch = await api.get<SuggestedProject[]>(
-        `/api/suggestions/projects?offset=${offsetRef.current}&limit=10${qs}`,
-      );
-      offsetRef.current += batch.length;
-      setDeck((prev) => (append ? [...prev, ...batch] : batch));
+      let visible: SuggestedProject[] = [];
+      let rawCount = 0;
+
+      // Skip batches that only contain expired hackathons so the deck and the
+      // pagination offset stay in sync.
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const qs = query ? `&${query}` : '';
+        const batch = await api.get<SuggestedProject[]>(
+          `/api/suggestions/projects?offset=${offsetRef.current}&limit=10${qs}`,
+        );
+        rawCount += batch.length;
+        offsetRef.current += batch.length;
+        visible = batch.filter((item) => !isExpiredHackathon(item.project));
+        if (visible.length > 0 || batch.length === 0) break;
+      }
+
+      setDeck((prev) => (append ? [...prev, ...visible] : visible));
       if (!append) setIndex(0);
-      return batch.length;
+      return rawCount;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load suggestions');
       return 0;
@@ -142,7 +176,7 @@ export function SwipeDeck({ onSwiped, onMatch, emptyAction, query = '' }: Props)
     return () => window.removeEventListener('keydown', onKey);
   }, [deck, index, advance, detail]);
 
-  if (loading) return <Spinner label="Finding projects for you" />;
+  if (loading) return <Spinner label="Finding posts for you" />;
   if (error && !current) {
     return (
       <div className="py-16 text-center">
@@ -162,7 +196,7 @@ export function SwipeDeck({ onSwiped, onMatch, emptyAction, query = '' }: Props)
         </div>
         <h2 className="text-lg font-semibold">You&apos;ve seen every suggestion</h2>
         <p className="mx-auto mt-1 max-w-xs text-sm text-zinc-500">
-          New projects appear as the community posts them. Check back soon or
+          New posts appear as the community posts them. Check back soon or
           refine your profile to improve matches.
         </p>
         <div className="mt-5 flex justify-center gap-3">{emptyAction}</div>
@@ -228,7 +262,7 @@ export function SwipeDeck({ onSwiped, onMatch, emptyAction, query = '' }: Props)
         </button>
         <button
           onClick={() => advance('left', current)}
-          aria-label="Skip this project"
+          aria-label="Skip this post"
           className="grid size-14 place-items-center rounded-full border border-zinc-200 bg-white text-red-500 shadow-sm hover:bg-red-50"
         >
           <X className="size-7" />
@@ -258,14 +292,14 @@ export function SwipeDeck({ onSwiped, onMatch, emptyAction, query = '' }: Props)
         </button>
         <button
           onClick={() => advance('right', current)}
-          aria-label="Interested in this project"
+          aria-label="Interested in this post"
           className="grid size-14 place-items-center rounded-full bg-emerald-500 text-white shadow-md hover:bg-emerald-400"
         >
           <Heart className="size-7" />
         </button>
       </div>
       <p className="mt-3 text-center text-xs text-zinc-400">
-        {remaining} project{remaining === 1 ? '' : 's'} left in this batch · drag,
+        {remaining} post{remaining === 1 ? '' : 's'} left in this batch · drag,
         tap, or use ← → keys
       </p>
 
@@ -319,13 +353,25 @@ function TopCard({
     return Math.max(-8, Math.min(8, -rel * 8));
   };
 
-  const { project, score, reasons, matched_skill_ids } = item;
+  const { project, score, reasons, matched_skill_ids, best_role } = item;
   const matchedIds = new Set(matched_skill_ids ?? []);
   const matchedNames = reasons
     .filter((r) => r.startsWith('Matches') || r.startsWith('Related'))
     .map((r) => r.replace(/^Matches (must|nice)-have skill /, '').replace(/^Related skill .*? covers part of /, ''));
   const isMatched = (skillId: number, name: string) =>
     matchedIds.size > 0 ? matchedIds.has(skillId) : matchedNames.includes(name);
+
+  const postType = postTypeOf(project);
+  const isHackathon = postType === 'hackathon';
+  const isStartup = postType === 'startup';
+  const timing = isHackathon ? hackathonTiming(project) : null;
+  const metaLine = isHackathon
+    ? `by ${project.owner_name} · ${project.event_name || 'Hackathon'}`
+    : isStartup
+      ? `by ${project.owner_name} · ${project.industry || 'Startup'}`
+      : `by ${project.owner_name} · ${project.domain || 'Project'}${
+          project.deadline ? ` · due ${formatDate(project.deadline)}` : ''
+        }`;
 
   return (
     <motion.div
@@ -401,16 +447,39 @@ function TopCard({
 
       <div className="relative z-10 flex h-full flex-col p-5">
         <div className="flex items-start justify-between gap-2">
-          <ScoreBadge score={score} />
-          <StagePill stage={project.stage} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ScoreBadge score={score} />
+            <PostTypeBadge type={postType} />
+          </div>
+          {isHackathon ? (
+            <HackathonTimingBadge project={project} />
+          ) : isStartup ? (
+            <StartupStageBadge stage={project.stage} />
+          ) : (
+            <StagePill stage={project.stage} />
+          )}
         </div>
 
         <h2 className="mt-3 text-xl font-bold leading-tight text-zinc-900">
           {project.title}
         </h2>
-        <p className="mt-1 text-sm text-zinc-500">
-          by {project.owner_name} · {project.domain}
-        </p>
+        <p className="mt-1 line-clamp-1 text-sm text-zinc-500">{metaLine}</p>
+        {best_role && (
+          <p className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            Best fit: {best_role.title}
+            <span className="font-normal text-emerald-600">
+              {Math.round(best_role.score)}%
+            </span>
+          </p>
+        )}
+        {isHackathon && (
+          <p className="mt-2 line-clamp-2 text-xs font-medium text-amber-700">
+            📅 {formatDateRange(project.start_date, project.end_date) || 'Dates to be announced'}
+            {project.registration_deadline && (
+              <> · register by {formatDate(project.registration_deadline)}</>
+            )}
+          </p>
+        )}
         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-700">
           {project.pitch || project.description}
         </p>
@@ -426,22 +495,78 @@ function TopCard({
           ))}
         </div>
 
-        <div className="mt-auto grid grid-cols-3 gap-2 border-t border-zinc-100 pt-3 text-center text-xs text-zinc-500">
-          <div>
-            <p className="font-bold text-zinc-800">{project.team_size}</p>
-            team size
+        {project.safety_flags?.length ? (
+          <div className="mt-2">
+            <SafetyFlagsBadge flags={project.safety_flags} />
           </div>
-          <div>
-            <p className="font-bold text-zinc-800">{project.hours_per_week}h</p>
-            per week
+        ) : null}
+
+        {isHackathon ? (
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-zinc-100 pt-3 text-center text-xs text-zinc-500">
+            <div>
+              <p className="font-bold capitalize text-zinc-800">
+                {project.mode.replace('_', ' ')}
+              </p>
+              mode
+            </div>
+            <div>
+              <p className="font-bold text-zinc-800">{project.team_size}</p>
+              team size
+            </div>
+            <div>
+              <p
+                className={`font-bold leading-tight ${
+                  timing?.closingSoon ? 'text-amber-700' : 'text-zinc-800'
+                }`}
+              >
+                {timing?.closingSoon ? 'Closing soon' : timing?.label || '—'}
+              </p>
+              {timing?.closingSoon ? 'registration' : 'timeline'}
+            </div>
           </div>
-          <div>
-            <p className="font-bold text-zinc-800 capitalize">
-              {project.mode.replace('_', ' ')}
-            </p>
-            mode
+        ) : isStartup ? (
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-zinc-100 pt-3 text-center text-xs text-zinc-500">
+            <div>
+              <p className="font-bold text-zinc-800">
+                {labelFrom(STARTUP_STAGE_LABELS, project.stage) || 'Idea'}
+              </p>
+              stage
+            </div>
+            <div>
+              <p
+                className={`font-bold ${
+                  project.compensation ? 'text-zinc-800' : 'text-red-600'
+                }`}
+              >
+                {labelFrom(COMPENSATION_LABELS, project.compensation) || 'Not set'}
+              </p>
+              compensation
+            </div>
+            <div>
+              <p className="font-bold text-zinc-800">
+                {labelFrom(COMMITMENT_LABELS, project.commitment) || 'Flexible'}
+              </p>
+              commitment
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-auto grid grid-cols-3 gap-2 border-t border-zinc-100 pt-3 text-center text-xs text-zinc-500">
+            <div>
+              <p className="font-bold text-zinc-800">{project.team_size}</p>
+              team size
+            </div>
+            <div>
+              <p className="font-bold text-zinc-800">{project.hours_per_week}h</p>
+              per week
+            </div>
+            <div>
+              <p className="font-bold capitalize text-zinc-800">
+                {project.mode.replace('_', ' ')}
+              </p>
+              mode
+            </div>
+          </div>
+        )}
 
         <button
           className="mt-2 flex items-center justify-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
@@ -468,11 +593,16 @@ function DetailSheet({ item, onClose }: { item: SuggestedProject; onClose: () =>
     related = [],
     missing = [],
     matched_skill_ids,
+    best_role,
+    role_scores = [],
   } = item;
   const matchedIds = new Set(matched_skill_ids ?? []);
   // The AI engine exposes step-2 sub-scores; the legacy engine only has labels.
   const isAiBreakdown = components.must_have !== undefined;
-  const rows: [string, number][] = isAiBreakdown
+  const postType = postTypeOf(project);
+  const isHackathon = postType === 'hackathon';
+  const isStartup = postType === 'startup';
+  const baseRows: [string, number][] = isAiBreakdown
     ? [
         ['Must-have skills', components.must_have ?? 0],
         ['Semantic fit', components.semantic ?? 0],
@@ -487,11 +617,43 @@ function DetailSheet({ item, onClose }: { item: SuggestedProject; onClose: () =>
         ['Learning intent', components.learning ?? 0],
         ['Reputation', components.reputation ?? 0],
       ];
+  const typeRows: [string, number][] =
+    isHackathon
+      ? [
+          ['Dates fit', components.timeline_fit ?? 0],
+          ['Open team', components.team_fit ?? 0],
+          ['Hackathon experience', components.experience_fit ?? 0],
+        ]
+      : isStartup
+        ? [
+            ['Commitment fit', components.commitment_fit ?? 0],
+            ['Compensation clarity', components.compensation_fit ?? 0],
+            ['Industry fit', components.industry_fit ?? 0],
+          ]
+        : [];
+  const rows = [...baseRows, ...typeRows];
   const covered = [...matched, ...partial];
   const isMatched = (skillId: number, name: string) =>
     matchedIds.size > 0
       ? matchedIds.has(skillId)
       : reasons.some((r) => r.includes(name));
+
+  const timing = isHackathon ? hackathonTiming(project) : null;
+  const roles = project.roles ?? [];
+  const roleScores = new Map<number | string, number>(
+    role_scores.map((role) => [role.id ?? role.title, role.score]),
+  );
+  const stageLabel = isStartup
+    ? labelFrom(STARTUP_STAGE_LABELS, project.stage)
+    : project.stage.replace(/_/g, ' ');
+  const context = isHackathon
+    ? project.event_name || 'Hackathon'
+    : isStartup
+      ? project.industry || 'Startup'
+      : project.domain || 'Project';
+  const metaLine = isHackathon
+    ? `${project.owner_name} · ${context}`
+    : `${project.owner_name} · ${context} · ${stageLabel}`;
 
   return (
     <motion.div
@@ -512,34 +674,203 @@ function DetailSheet({ item, onClose }: { item: SuggestedProject; onClose: () =>
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
-          <ScoreBadge score={score} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <ScoreBadge score={score} />
+            <PostTypeBadge type={postType} />
+          </div>
           <button onClick={onClose} aria-label="Close details" className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100">
             <X className="size-5" />
           </button>
         </div>
         <h2 className="mt-2 text-xl font-bold">{project.title}</h2>
-        <p className="text-sm text-zinc-500">
-          {project.owner_name} · {project.domain} ·{' '}
-          <span className="capitalize">{project.stage.replace('_', ' ')}</span>
-          {project.deadline && <> · by {new Date(project.deadline).toLocaleDateString()}</>}
-        </p>
+        <p className="text-sm text-zinc-500">{metaLine}</p>
+        {isHackathon && timing?.label && (
+          <p
+            className={`mt-1 text-sm font-medium ${
+              timing.closingSoon ? 'text-amber-700' : 'text-zinc-600'
+            }`}
+          >
+            {timing.closingSoon ? 'Closing soon · ' : ''}
+            {timing.label}
+          </p>
+        )}
+        {best_role && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            <span className="font-semibold">Best fit: {best_role.title}</span>
+            <span className="text-xs text-emerald-700">
+              {Math.round(best_role.score)}% match · {best_role.slots} open slot
+              {best_role.slots === 1 ? '' : 's'}
+            </span>
+          </div>
+        )}
+        {project.safety_flags?.length ? (
+          <div className="mt-3">
+            <SafetyNotice flags={project.safety_flags} />
+          </div>
+        ) : null}
         <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700">
           {project.description}
         </p>
 
+        <dl className="mt-4 grid gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3 text-sm sm:grid-cols-2">
+          {isHackathon ? (
+            <>
+              <Detail label="Event" value={project.event_name || '—'} />
+              {project.event_url && (
+                <Detail
+                  label="Event link"
+                  value={
+                    <a
+                      href={project.event_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-indigo-600 hover:underline"
+                    >
+                      Event page ↗
+                    </a>
+                  }
+                />
+              )}
+              <Detail
+                label="Dates"
+                value={
+                  formatDateRange(project.start_date, project.end_date) || '—'
+                }
+              />
+              <Detail
+                label="Registration deadline"
+                value={
+                  formatDate(project.registration_deadline) || 'Not specified'
+                }
+              />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+              <Detail
+                label="Location"
+                value={project.location || 'Not specified'}
+              />
+              <Detail
+                label="Track / theme"
+                value={project.track_or_theme || 'Not specified'}
+              />
+              <Detail
+                label="Max team size"
+                value={project.max_team_size ?? '—'}
+              />
+              <Detail label="Team size needed" value={project.team_size} />
+              <Detail label="Hours / week" value={`${project.hours_per_week}h`} />
+            </>
+          ) : isStartup ? (
+            <>
+              <Detail
+                label="Stage"
+                value={labelFrom(STARTUP_STAGE_LABELS, project.stage) || '—'}
+              />
+              <Detail
+                label="Industry"
+                value={project.industry || 'Not specified'}
+              />
+              <Detail
+                label="Commitment"
+                value={
+                  labelFrom(COMMITMENT_LABELS, project.commitment) ||
+                  'Not specified'
+                }
+              />
+              <Detail
+                label="Compensation"
+                value={
+                  <span
+                    className={
+                      project.compensation ? '' : 'font-medium text-red-600'
+                    }
+                  >
+                    {labelFrom(COMPENSATION_LABELS, project.compensation) ||
+                      'Not specified'}
+                  </span>
+                }
+              />
+              <Detail
+                label="Compensation details"
+                value={project.compensation_notes || '—'}
+              />
+              <Detail
+                label="Looking for"
+                value={project.looking_for_role || '—'}
+              />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+              <Detail label="Team size needed" value={project.team_size} />
+              <Detail label="Hours / week" value={`${project.hours_per_week}h`} />
+            </>
+          ) : (
+            <>
+              <Detail label="Domain" value={project.domain || '—'} />
+              <Detail label="Stage" value={stageLabel || '—'} />
+              <Detail
+                label="Deadline"
+                value={formatDate(project.deadline) || 'No deadline'}
+              />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+              <Detail label="Team size needed" value={project.team_size} />
+              <Detail label="Hours / week" value={`${project.hours_per_week}h`} />
+            </>
+          )}
+        </dl>
+
         <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Required skills
+          {roles.length > 0 ? 'Roles & open slots' : 'Required skills'}
         </h3>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {project.skills.map((s) => (
-            <SkillChip
-              key={s.skill_id}
-              name={`${s.name} (${s.min_proficiency}+)`}
-              priority={s.priority}
-              matched={isMatched(s.skill_id, s.name)}
-            />
-          ))}
-        </div>
+        {roles.length > 0 ? (
+          <div className="mt-2 space-y-2">
+            {roles.map((role, index) => (
+              <div
+                key={role.id ?? `${role.title}-${index}`}
+                className="rounded-xl border border-zinc-200 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-zinc-800">
+                      {role.title}
+                    </p>
+                    {roleScores.has(role.id ?? role.title) && (
+                      <span className="text-xs font-semibold text-indigo-600">
+                        {Math.round(roleScores.get(role.id ?? role.title) ?? 0)}% match
+                      </span>
+                    )}
+                  </div>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                    {role.slots} open slot{role.slots === 1 ? '' : 's'}
+                  </span>
+                </div>
+                {role.commitment && (
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {labelFrom(COMMITMENT_LABELS, role.commitment)}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {role.skills.map((s) => (
+                    <SkillChip
+                      key={s.skill_id}
+                      name={`${s.name} (${s.min_proficiency}+)`}
+                      priority={s.priority}
+                      matched={isMatched(s.skill_id, s.name)}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {project.skills.map((s) => (
+              <SkillChip
+                key={s.skill_id}
+                name={`${s.name} (${s.min_proficiency}+)`}
+                priority={s.priority}
+                matched={isMatched(s.skill_id, s.name)}
+              />
+            ))}
+          </div>
+        )}
 
         {covered.length > 0 && (
           <p className="mt-2 text-xs text-emerald-700">
@@ -630,8 +961,22 @@ function DetailSheet({ item, onClose }: { item: SuggestedProject; onClose: () =>
           <button onClick={onClose} className={secondaryButtonClass}>
             Back to deck
           </button>
+          <Link href={`/projects/${project.id}`} className={secondaryButtonClass}>
+            Open full post
+          </Link>
         </div>
       </motion.div>
     </motion.div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm text-zinc-700">{value}</dd>
+    </div>
   );
 }

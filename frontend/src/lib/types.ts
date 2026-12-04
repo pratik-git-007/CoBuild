@@ -36,6 +36,9 @@ export interface User {
   status?: string;
   visibility?: Record<string, boolean>;
   notification_prefs?: Record<string, { in_app: boolean; email: boolean }>;
+  open_to?: string[];
+  startup_commitment?: string;
+  hackathon_experience?: boolean;
   completeness?: { percent: number; missing: string[] };
   created_at?: string;
 }
@@ -55,6 +58,16 @@ export interface ProjectSkill {
   min_proficiency: string;
 }
 
+export interface ProjectRole {
+  id?: number;
+  title: string;
+  commitment: string | null;
+  slots: number;
+  skills: ProjectSkill[];
+}
+
+export type PostType = 'project' | 'hackathon' | 'startup';
+
 export interface Project {
   id: number;
   owner_id: number;
@@ -63,6 +76,7 @@ export interface Project {
   description: string;
   pitch: string;
   domain: string;
+  post_type: PostType;
   stage: string;
   deadline: string | null;
   team_size: number;
@@ -71,9 +85,26 @@ export interface Project {
   status: string;
   external_link: string;
   skills: ProjectSkill[];
+  roles: ProjectRole[];
+  safety_flags: string[];
   team_size_filled: number;
   interested_count: number;
   created_at?: string;
+  // Hackathon fields
+  event_name: string;
+  event_url: string;
+  start_date: string | null;
+  end_date: string | null;
+  registration_deadline: string | null;
+  location: string;
+  track_or_theme: string;
+  max_team_size: number | null;
+  // Startup fields
+  industry: string;
+  commitment: string | null;
+  compensation: string;
+  compensation_notes: string;
+  looking_for_role: string;
 }
 
 export interface ScoreComponents {
@@ -83,10 +114,25 @@ export interface ScoreComponents {
   nice_to_have?: number;
   availability: number;
   interest: number;
+  // Step 5 type-aware components
+  timeline_fit?: number;
+  team_fit?: number;
+  experience_fit?: number;
+  commitment_fit?: number;
+  compensation_fit?: number;
+  industry_fit?: number;
   // Legacy engine labels (kept for MATCHING_ENGINE=legacy responses)
   skill?: number;
   learning?: number;
   reputation?: number;
+}
+
+export interface RoleScore {
+  id: number | null;
+  title: string;
+  score: number;
+  slots: number;
+  commitment: string;
 }
 
 export interface SkillMatch {
@@ -116,6 +162,9 @@ export interface SuggestedProject extends MatchBreakdown {
   components: ScoreComponents;
   reasons: string[];
   matched_skill_ids?: number[];
+  post_type?: PostType;
+  best_role?: RoleScore | null;
+  role_scores?: RoleScore[];
 }
 
 export interface InterestedCandidate extends MatchBreakdown {

@@ -53,7 +53,7 @@ export default function EditProjectPage() {
     <div className="mx-auto max-w-2xl">
       <div className="mb-6 flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Edit project</h1>
+          <h1 className="text-xl font-bold">Edit post</h1>
           <p className="text-sm text-zinc-500">{project.title}</p>
         </div>
         <button

@@ -4,16 +4,30 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Flag, Heart, Pencil, Users, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Match, Project, RatingAggregate } from '@/lib/types';
 import {
+  COMMITMENT_LABELS,
+  COMPENSATION_LABELS,
+  STARTUP_STAGE_LABELS,
+  formatDate,
+  formatDateRange,
+  hackathonTiming,
+  labelFrom,
+  postTypeOf,
+} from '@/lib/postTypes';
+import {
   ErrorNote,
+  HackathonTimingBadge,
+  PostTypeBadge,
+  SafetyNotice,
   SkillChip,
   Spinner,
   StagePill,
+  StartupStageBadge,
   StatusPill,
   buttonClass,
   inputClass,
@@ -117,6 +131,15 @@ export default function ProjectDetailPage() {
   }
   if (!project) return <Spinner />;
 
+  const postType = postTypeOf(project);
+  const isHackathon = postType === 'hackathon';
+  const isStartup = postType === 'startup';
+  const timing = isHackathon ? hackathonTiming(project) : null;
+  const roles = project.roles ?? [];
+  const stageLabel = isStartup
+    ? labelFrom(STARTUP_STAGE_LABELS, project.stage)
+    : project.stage.replace(/_/g, ' ');
+
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/projects" className="text-sm text-zinc-500 hover:text-zinc-700">
@@ -127,16 +150,29 @@ export default function ProjectDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <StagePill stage={project.stage} />
+              <PostTypeBadge type={postType} />
               <StatusPill status={project.status} />
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
-                {project.domain}
-              </span>
+              {isHackathon ? (
+                <HackathonTimingBadge project={project} />
+              ) : isStartup ? (
+                <StartupStageBadge stage={project.stage} />
+              ) : (
+                <StagePill stage={project.stage} />
+              )}
+              {postType === 'project' && project.domain && (
+                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
+                  {project.domain}
+                </span>
+              )}
             </div>
             <h1 className="mt-2 text-2xl font-bold">{project.title}</h1>
             <p className="text-sm text-zinc-500">
               Posted by {project.owner_name}
-              {project.deadline && <> · deadline {new Date(project.deadline).toLocaleDateString()}</>}
+              {isHackathon && project.event_name && <> · {project.event_name}</>}
+              {isStartup && project.industry && <> · {project.industry}</>}
+              {!isHackathon && !isStartup && project.deadline && (
+                <> · deadline {formatDate(project.deadline)}</>
+              )}
             </p>
           </div>
         </div>
@@ -147,31 +183,163 @@ export default function ProjectDetailPage() {
           </p>
         )}
 
+        {project.safety_flags?.length ? (
+          <div className="mt-3">
+            <SafetyNotice flags={project.safety_flags} />
+          </div>
+        ) : null}
+
         <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-zinc-700">
           {project.description}
         </p>
 
+        <dl className="mt-4 grid gap-3 rounded-xl border border-zinc-100 bg-zinc-50 p-3 text-sm sm:grid-cols-2">
+          {isHackathon ? (
+            <>
+              <Detail label="Event" value={project.event_name || '—'} />
+              {project.event_url && (
+                <Detail
+                  label="Event link"
+                  value={
+                    <a
+                      href={project.event_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-indigo-600 hover:underline"
+                    >
+                      Event page ↗
+                    </a>
+                  }
+                />
+              )}
+              <Detail
+                label="Dates"
+                value={formatDateRange(project.start_date, project.end_date) || '—'}
+              />
+              <Detail
+                label="Registration deadline"
+                value={formatDate(project.registration_deadline) || 'Not specified'}
+              />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+              <Detail label="Location" value={project.location || 'Not specified'} />
+              <Detail
+                label="Track / theme"
+                value={project.track_or_theme || 'Not specified'}
+              />
+              <Detail label="Max team size" value={project.max_team_size ?? '—'} />
+            </>
+          ) : isStartup ? (
+            <>
+              <Detail
+                label="Stage"
+                value={labelFrom(STARTUP_STAGE_LABELS, project.stage) || '—'}
+              />
+              <Detail label="Industry" value={project.industry || 'Not specified'} />
+              <Detail
+                label="Commitment"
+                value={labelFrom(COMMITMENT_LABELS, project.commitment) || 'Not specified'}
+              />
+              <Detail
+                label="Compensation"
+                value={
+                  <span className={project.compensation ? '' : 'font-medium text-red-600'}>
+                    {labelFrom(COMPENSATION_LABELS, project.compensation) ||
+                      'Not specified'}
+                  </span>
+                }
+              />
+              <Detail
+                label="Compensation details"
+                value={project.compensation_notes || '—'}
+              />
+              <Detail label="Looking for" value={project.looking_for_role || '—'} />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+            </>
+          ) : (
+            <>
+              <Detail label="Domain" value={project.domain || '—'} />
+              <Detail label="Stage" value={stageLabel || '—'} />
+              <Detail label="Deadline" value={formatDate(project.deadline) || 'No deadline'} />
+              <Detail label="Mode" value={project.mode.replace(/_/g, ' ')} />
+              <Detail label="Team size needed" value={project.team_size} />
+              <Detail label="Hours / week" value={`${project.hours_per_week}h`} />
+            </>
+          )}
+        </dl>
+
+        {isHackathon && timing?.closingSoon && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+            ⏳ Closing soon — {timing.label.toLowerCase()}.
+          </p>
+        )}
+
         <h2 className="mt-5 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-          Required skills
+          {roles.length > 0 ? 'Roles & open slots' : 'Required skills'}
         </h2>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {project.skills.map((s) => (
-            <SkillChip
-              key={s.skill_id}
-              name={`${s.name} (${s.min_proficiency}+)`}
-              priority={s.priority}
-            />
-          ))}
-        </div>
+        {roles.length > 0 ? (
+          <div className="mt-2 space-y-2">
+            {roles.map((role, index) => (
+              <div
+                key={role.id ?? `${role.title}-${index}`}
+                className="rounded-xl border border-zinc-200 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-zinc-800">{role.title}</p>
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                    {role.slots} open slot{role.slots === 1 ? '' : 's'}
+                  </span>
+                </div>
+                {role.commitment && (
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {labelFrom(COMMITMENT_LABELS, role.commitment)}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {role.skills.map((s) => (
+                    <SkillChip
+                      key={s.skill_id}
+                      name={`${s.name} (${s.min_proficiency}+)`}
+                      priority={s.priority}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {project.skills.map((s) => (
+              <SkillChip
+                key={s.skill_id}
+                name={`${s.name} (${s.min_proficiency}+)`}
+                priority={s.priority}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4 text-center text-sm sm:grid-cols-4">
           <div>
-            <p className="text-lg font-bold">{project.hours_per_week}h</p>
-            <p className="text-zinc-500">per week</p>
+            <p className="text-lg font-bold">
+              {isHackathon
+                ? project.team_size
+                : isStartup
+                  ? labelFrom(COMMITMENT_LABELS, project.commitment) || 'Flexible'
+                  : `${project.hours_per_week}h`}
+            </p>
+            <p className="text-zinc-500">
+              {isHackathon ? 'team size' : isStartup ? 'commitment' : 'per week'}
+            </p>
           </div>
           <div>
-            <p className="text-lg font-bold capitalize">{project.mode.replace('_', ' ')}</p>
-            <p className="text-zinc-500">mode</p>
+            <p className="text-lg font-bold capitalize">
+              {isStartup
+                ? labelFrom(COMPENSATION_LABELS, project.compensation) || 'Not set'
+                : project.mode.replace(/_/g, ' ')}
+            </p>
+            <p className="text-zinc-500">
+              {isStartup ? 'compensation' : 'mode'}
+            </p>
           </div>
           <div>
             <p className="text-lg font-bold">
@@ -288,6 +456,17 @@ export default function ProjectDetailPage() {
 
       {/* FR-4.8 owner reputation hint for candidates */}
       {!isOwner && project.owner_id && <OwnerReputation userId={project.owner_id} />}
+    </div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm text-zinc-700">{value}</dd>
     </div>
   );
 }

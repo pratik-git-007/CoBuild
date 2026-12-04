@@ -16,7 +16,7 @@
 // integration notes at the bottom of MatchCelebration's usage).
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { Heart, MessageCircle } from 'lucide-react';
+import { MessageCircle, PartyPopper } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -291,9 +291,9 @@ export function MatchCelebration({
             <ProfileCard name={other} role={otherRole} tone="violet" />
           </motion.div>
 
-          {/* Heart seal on the seam */}
+          {/* Celebration seal on the seam */}
           <motion.div
-            className="absolute left-1/2 top-1/2 z-20 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white shadow-lg shadow-indigo-950/40 ring-4 ring-indigo-500/30"
+            className="absolute left-1/2 top-1/2 z-20 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 shadow-lg shadow-indigo-950/40 ring-4 ring-indigo-400/30"
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{
@@ -303,7 +303,7 @@ export function MatchCelebration({
               delay: d(0.55),
             }}
           >
-            <Heart className="size-5 fill-rose-500 text-rose-500" aria-hidden />
+            <PartyPopper className="size-5 text-white" aria-hidden />
           </motion.div>
         </div>
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, replace
 
-SCORE_VERSION = "2.0"
+SCORE_VERSION = "2.1"
 
 # --- partial credit / hard rules ------------------------------------------ #
 RELATED_PARTIAL = 0.6          # a related skill covers this much of a requirement
